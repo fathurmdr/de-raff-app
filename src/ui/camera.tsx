@@ -20,7 +20,7 @@ export function useCamera(ideal: { width: number; height: number }, paused = fal
     let stopped = false
     const open = async () => {
       if (!navigator.mediaDevices?.getUserMedia) {
-        setBlocked('Browser ini nggak bisa buka kamera dari dalam app.')
+        setBlocked('Browser ini tidak bisa membuka kamera.')
         return
       }
       try {
@@ -39,10 +39,10 @@ export function useCamera(ideal: { width: number; height: number }, paused = fal
         const name = e instanceof DOMException ? e.name : ''
         setBlocked(
           name === 'NotAllowedError'
-            ? 'Izin kamera belum dikasih. Nyalain di setelan browser, atau pakai cara di bawah.'
+            ? 'Izin kamera belum diberikan. Aktifkan di pengaturan browser, atau pakai pilihan di bawah.'
             : name === 'NotFoundError'
-              ? 'Kamera nggak ketemu di perangkat ini.'
-              : 'Kamera nggak bisa dibuka. Mungkin lagi dipakai app lain.',
+              ? 'Kamera tidak ditemukan di perangkat ini.'
+              : 'Kamera tidak bisa dibuka. Mungkin sedang dipakai aplikasi lain.',
         )
       }
     }
@@ -146,10 +146,10 @@ export function Viewfinder({
     <main className="viewfinder">
       {blocked ? (
         <div className="empty">
-          <h2>Kamera belum bisa dipakai</h2>
+          <h2>Kamera tidak bisa dipakai</h2>
           <p>{blocked}</p>
           <FileButton className="button primary" capture onFiles={onFiles}>
-            <Camera aria-hidden /> Buka app kamera HP
+            <Camera aria-hidden /> Buka aplikasi kamera
           </FileButton>
           <p role="status">{hint}</p>
         </div>

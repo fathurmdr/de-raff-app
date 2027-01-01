@@ -11,7 +11,7 @@ export function PasswordTool() {
   return pdf ? (
     <Password pdf={pdf} />
   ) : (
-    <PickPdf input={input} hint="Kunci PDF pakai password, atau buka kunci file yang password-nya kamu tahu." />
+    <PickPdf input={input} hint="Pasang atau hapus password PDF." />
   )
 }
 
@@ -25,7 +25,7 @@ function Password({ pdf }: { pdf: OpenPdf }) {
       name: `${pdf.name} terkunci`,
       file: await lock(pdf.file, password),
       password,
-      note: 'Simpan password-nya baik-baik. Kalau lupa, file ini nggak bisa dibuka lagi, termasuk sama app ini.',
+      note: 'Simpan password ini baik-baik. Kalau lupa, file tidak bisa dibuka lagi.',
     }))
 
   const open = () =>
@@ -47,13 +47,13 @@ function Password({ pdf }: { pdf: OpenPdf }) {
             <strong>{pdf.name}</strong>
             <span>
               {pdf.pageCount} halaman, {fileSize(pdf.file.size)}
-              {pdf.wasLocked && ', dikunci'}
+              {pdf.wasLocked && ', terkunci'}
             </span>
           </span>
         </div>
         {pdf.wasLocked && (
           <button className="button" onClick={() => void open()}>
-            Hapus password-nya
+            Hapus password
           </button>
         )}
         <form
@@ -79,14 +79,14 @@ function Password({ pdf }: { pdf: OpenPdf }) {
               <button
                 type="button"
                 className="icon-button"
-                aria-label={shown ? 'Sembunyiin password' : 'Lihat password'}
+                aria-label={shown ? 'Sembunyikan password' : 'Lihat password'}
                 onClick={() => setShown(!shown)}
               >
                 {shown ? <EyeOff /> : <Eye />}
               </button>
             </span>
           </label>
-          <p className="quiet">Minimal 6 karakter. Makin panjang makin susah ditebak. Dikunci pakai AES-256.</p>
+          <p className="quiet">Minimal 6 karakter.</p>
         </form>
       </main>
       <footer className="bar">

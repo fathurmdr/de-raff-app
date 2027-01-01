@@ -9,7 +9,7 @@ import { startTarget, targetBytes, targetLabel, TargetSize } from './TargetSize'
 
 export function CompressTool() {
   const { pdf, input } = useSinglePdf()
-  return pdf ? <Compress pdf={pdf} /> : <PickPdf input={input} hint="Paling ngaruh buat PDF yang isinya foto atau scan." />
+  return pdf ? <Compress pdf={pdf} /> : <PickPdf input={input} hint="Paling terasa untuk PDF berisi foto atau scan." />
 }
 
 function Compress({ pdf }: { pdf: OpenPdf }) {
@@ -26,7 +26,7 @@ function Compress({ pdf }: { pdf: OpenPdf }) {
     const saved = Math.round((1 - file.size / pdf.file.size) * 100)
     const under = limit && pdf.file.size <= limit
     return {
-      name: `${pdf.name} kecil`,
+      name: `${pdf.name} kompres`,
       file,
       summary:
         saved > 0
@@ -42,7 +42,7 @@ function Compress({ pdf }: { pdf: OpenPdf }) {
   }
 
   const start = () =>
-    run('Mengecilkan file', async (say) => {
+    run('Mengompres file', async (say) => {
       if (!limit) return done(await compress(pdf.file, level))
       const { made, fits } = await compressTo(pdf.file, limit, (n) => say(`Mencari kualitas terbaik (${n})`))
       if (fits) return done(made)
@@ -52,7 +52,7 @@ function Compress({ pdf }: { pdf: OpenPdf }) {
     })
 
   const flatten = () =>
-    run('Mengubah halaman jadi gambar', async (say) =>
+    run('Mengubah halaman menjadi gambar', async (say) =>
       done((await flattenTo(pdf, limit!, (i) => say(`Halaman ${i + 1} dari ${pdf.pageCount}`))).made, true),
     )
 
@@ -84,13 +84,13 @@ function Compress({ pdf }: { pdf: OpenPdf }) {
           <TargetSize value={target} size={pdf.file.size} onChange={setTarget} />
         ) : (
           <Options
-            legend="Seberapa kecil?"
+            legend="Kualitas"
             value={level}
             onChange={setLevel}
             options={[
-              { value: 'ringan', label: 'Tanpa ubah gambar', about: 'Kualitas sama persis, hematnya biasanya sedikit.' },
-              { value: 'seimbang', label: 'Seimbang', about: 'Gambar dikecilin, masih enak buat dicetak.' },
-              { value: 'kecil', label: 'Paling kecil', about: 'Buat batas upload yang ketat. Tulisan kecil di scan bisa kurang tajam.' },
+              { value: 'ringan', label: 'Tanpa ubah gambar', about: 'Kualitas tetap sama, ukurannya hanya turun sedikit.' },
+              { value: 'seimbang', label: 'Seimbang', about: 'Masih bagus untuk dicetak.' },
+              { value: 'kecil', label: 'Paling kecil', about: 'Tulisan kecil di hasil scan bisa kurang tajam.' },
             ]}
           />
         )}
@@ -98,7 +98,7 @@ function Compress({ pdf }: { pdf: OpenPdf }) {
       </main>
       <footer className="bar">
         <button className="button primary grow" disabled={mode === 'batas' && !limit} onClick={() => void start()}>
-          Kecilin
+          Kompres
         </button>
       </footer>
       {short && (

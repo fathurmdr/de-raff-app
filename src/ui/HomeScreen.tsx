@@ -52,10 +52,7 @@ export function HomeScreen() {
         <div className="camera-actions">
           <button className="action primary" onClick={() => go({ screen: 'camera' })}>
             <ScanLine aria-hidden />
-            <span>
-              <strong>Scan dokumen</strong>
-              <span>Foto kertas jadi PDF yang rapi</span>
-            </span>
+            <strong>Scan dokumen</strong>
           </button>
           <button className="action" onClick={() => go({ screen: 'qr' })}>
             <QrCode aria-hidden />
@@ -69,7 +66,7 @@ export function HomeScreen() {
 
         <div className="section-head">
           <h2>Dokumen</h2>
-          <FileButton className="icon-button" label="Bikin dokumen dari galeri" onFiles={(f) => void importFiles(f)}>
+          <FileButton className="icon-button" label="Buat dokumen dari galeri" onFiles={(f) => void importFiles(f)}>
             <Images aria-hidden />
           </FileButton>
           {items && items.length > 0 && (
@@ -87,13 +84,13 @@ export function HomeScreen() {
         </div>
         {loadError && (
           <p className="notice" role="alert">
-            Penyimpanan browser nggak bisa dibuka. Kalau lagi pakai mode privat, coba buka di jendela biasa.
+            Penyimpanan browser tidak bisa dibuka. Kalau kamu memakai mode privat, coba buka di jendela biasa.
           </p>
         )}
         {error && <p className="notice" role="alert">{error}</p>}
         {items?.length === 0 && (
           <p className="quiet">
-            Hasil scan bakal muncul di sini. Semua diproses di perangkat ini, nggak ada yang di-upload.
+            Belum ada dokumen. Hasil scan hanya disimpan di perangkat ini.
           </p>
         )}
         {items && items.length > 0 && (
@@ -123,7 +120,7 @@ export function HomeScreen() {
       {confirming && (
         <Sheet title="Hapus semua dokumen?" onClose={() => setConfirming(false)}>
           <p>
-            {items?.length} dokumen dan semua foto aslinya bakal hilang dari perangkat ini, dan nggak bisa dibalikin.
+            {items?.length} dokumen dan semua foto aslinya akan dihapus dari perangkat ini dan tidak bisa dikembalikan.
           </p>
           {deleteError && <p role="alert">Gagal dihapus. Coba lagi.</p>}
           <div className="sheet-actions">

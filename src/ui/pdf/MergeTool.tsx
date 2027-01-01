@@ -17,7 +17,7 @@ export function MergeTool() {
   })
   useEffect(() => () => open.current.forEach(closePdf), [])
 
-  if (!files.length) return <PickPdf input={input} multiple hint="Pilih dua PDF atau lebih. Urutannya bisa diatur habis ini." />
+  if (!files.length) return <PickPdf input={input} multiple hint="Pilih dua PDF atau lebih." />
 
   function move(index: number, by: number) {
     const next = [...files]
@@ -27,7 +27,7 @@ export function MergeTool() {
   }
 
   const merge = () =>
-    run('Menggabungkan', async () => ({
+    run('Menggabungkan PDF', async () => ({
       name: `${files[0].name} gabungan`,
       file: await arrange(
         files.map((f) => f.file),
@@ -53,12 +53,12 @@ export function MergeTool() {
                 </span>
               </span>
               <span className="row-tools">
-                <button className="icon-button" aria-label={`Naikin ${pdf.name}`} disabled={i === 0} onClick={() => move(i, -1)}>
+                <button className="icon-button" aria-label={`Pindahkan ${pdf.name} ke atas`} disabled={i === 0} onClick={() => move(i, -1)}>
                   <ChevronUp />
                 </button>
                 <button
                   className="icon-button"
-                  aria-label={`Turunin ${pdf.name}`}
+                  aria-label={`Pindahkan ${pdf.name} ke bawah`}
                   disabled={i === files.length - 1}
                   onClick={() => move(i, 1)}
                 >
@@ -66,7 +66,7 @@ export function MergeTool() {
                 </button>
                 <button
                   className="icon-button"
-                  aria-label={`Keluarin ${pdf.name}`}
+                  aria-label={`Hapus ${pdf.name}`}
                   onClick={() => {
                     closePdf(pdf)
                     setFiles(files.filter((f) => f !== pdf))
@@ -83,7 +83,7 @@ export function MergeTool() {
       <footer className="bar">
         <PdfButtons input={input} multiple />
         <button className="button primary grow" disabled={files.length < 2 || input.opening} onClick={() => void merge()}>
-          {files.length < 2 ? 'Tambah satu lagi' : `Gabung ${files.length} file`}
+          {files.length < 2 ? 'Tambah PDF lain' : `Gabung ${files.length} file`}
         </button>
       </footer>
       {input.prompt}

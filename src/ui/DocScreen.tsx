@@ -1,4 +1,4 @@
-import { ArrowLeft, Camera, ChevronLeft, ChevronRight, FileDown, ImageDown, Images, ListOrdered, Trash2 } from 'lucide-react'
+import { ArrowLeft, Camera, ChevronLeft, ChevronRight, ImageDown, Images, ListOrdered, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { back, go } from '../lib/router'
 import { deleteDoc, deletePage, getDoc, updateDoc } from '../lib/store'
@@ -31,10 +31,10 @@ export function DocScreen({ docId }: { docId: string }) {
     return (
       <div className="screen">
         <div className="empty">
-          <h2>Dokumen ini nggak ada</h2>
+          <h2>Dokumen tidak ditemukan</h2>
           <p>Mungkin sudah dihapus.</p>
           <button className="button primary" onClick={() => go({ screen: 'home' }, { replace: true })}>
-            Ke daftar dokumen
+            Kembali ke beranda
           </button>
         </div>
       </div>
@@ -106,7 +106,7 @@ export function DocScreen({ docId }: { docId: string }) {
                 <div className="page-tools">
                   <button
                     className="icon-button"
-                    aria-label={`Majuin halaman ${i + 1}`}
+                    aria-label={`Pindahkan halaman ${i + 1} ke depan`}
                     disabled={i === 0}
                     onClick={() => void shift(i, -1)}
                   >
@@ -121,7 +121,7 @@ export function DocScreen({ docId }: { docId: string }) {
                   </button>
                   <button
                     className="icon-button"
-                    aria-label={`Mundurin halaman ${i + 1}`}
+                    aria-label={`Pindahkan halaman ${i + 1} ke belakang`}
                     disabled={i === pages.length - 1}
                     onClick={() => void shift(i, 1)}
                   >
@@ -153,14 +153,14 @@ export function DocScreen({ docId }: { docId: string }) {
           <Camera aria-hidden /> Tambah
         </button>
         <button className="button primary grow" onClick={() => setSheet('export')}>
-          <FileDown aria-hidden /> Jadiin PDF
+          Simpan sebagai PDF
         </button>
       </footer>
 
       {sheet === 'export' && <ExportSheet name={doc.name} pages={pages} onClose={() => setSheet(undefined)} />}
       {sheet === 'delete' && (
         <Sheet title="Hapus dokumen ini?" onClose={() => setSheet(undefined)}>
-          <p>{pages.length} halaman dan foto aslinya bakal hilang dari perangkat ini.</p>
+          <p>{pages.length} halaman dan foto aslinya akan dihapus dari perangkat ini.</p>
           <div className="sheet-actions">
             <form method="dialog">
               <button className="button">Batal</button>
@@ -185,8 +185,8 @@ export function DocScreen({ docId }: { docId: string }) {
         <Sheet title="Hapus halaman ini?" onClose={() => setSheet(undefined)}>
           <p>
             {pages.length === 1
-              ? 'Ini halaman terakhir, jadi dokumennya ikut kehapus.'
-              : 'Foto aslinya juga ikut kehapus.'}
+              ? 'Ini satu-satunya halaman, jadi dokumennya ikut terhapus.'
+              : 'Foto aslinya ikut terhapus.'}
           </p>
           <div className="sheet-actions">
             <form method="dialog">

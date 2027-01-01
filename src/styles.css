@@ -192,6 +192,12 @@ label:has(input:focus-visible) {
   white-space: nowrap;
 }
 
+/* Small phones: the label wraps instead of running off the screen. */
+.bar .button.grow {
+  min-width: 0;
+  padding: 0 12px;
+}
+
 .button svg {
   width: 20px;
   height: 20px;

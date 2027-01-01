@@ -10,7 +10,7 @@ export function WatermarkTool() {
   return pdf ? (
     <Watermark pdf={pdf} />
   ) : (
-    <PickPdf input={input} hint="Tulis dokumennya dipakai buat apa, biar salinannya susah disalahgunakan." />
+    <PickPdf input={input} hint="Tulis keperluan dokumen supaya salinannya sulit disalahgunakan." />
   )
 }
 
@@ -35,8 +35,8 @@ function Watermark({ pdf }: { pdf: OpenPdf }) {
         note: (
           <>
             {safe
-              ? 'Watermark-nya sudah menyatu sama halaman. Tetap bagikan seperlunya, karena gambar apa pun masih bisa diedit orang.'
-              : 'Tanpa mode Aman, watermark ini gampang dihapus pakai editor PDF.'}{' '}
+              ? 'Watermark sudah menyatu dengan halaman, tetapi gambar tetap bisa diedit. Bagikan seperlunya.'
+              : 'Tanpa Mode Aman, watermark mudah dihapus dengan editor PDF.'}{' '}
             {pdf.wasLocked && unlockedNote}
           </>
         ),
@@ -49,7 +49,7 @@ function Watermark({ pdf }: { pdf: OpenPdf }) {
         <Problem>{error}</Problem>
         <Preview pdf={pdf} text={clean ? full : 'Hanya untuk pengajuan KPR'} strength={strength} />
         <label className="field">
-          Tulisan
+          Teks watermark
           <input
             value={text}
             maxLength={80}
@@ -73,12 +73,12 @@ function Watermark({ pdf }: { pdf: OpenPdf }) {
           ]}
         />
         <SafeSwitch on={safe} onChange={setSafe}>
-          Watermark dilebur ke halaman biar susah dihapus. Teks di PDF jadi nggak bisa disalin.
+          Watermark jadi lebih sulit dihapus. Teks di PDF tidak bisa disalin lagi.
         </SafeSwitch>
       </main>
       <footer className="bar">
         <button className="button primary grow" disabled={!clean} onClick={() => void start()}>
-          {clean ? 'Pasang watermark' : 'Isi tulisannya dulu'}
+          {clean ? 'Pasang watermark' : 'Isi teks watermark'}
         </button>
       </footer>
       {busy && <Busy>{busy}</Busy>}

@@ -55,7 +55,7 @@ export function ImagesTool() {
       }
     }
     setLoading(undefined)
-    if (failed) setProblem(`${failed} gambar nggak bisa dibuka. Coba pakai JPG atau PNG.`)
+    if (failed) setProblem(`${failed} gambar tidak bisa dibuka. Coba JPG atau PNG.`)
   }
 
   function move(index: number, by: number) {
@@ -78,8 +78,8 @@ export function ImagesTool() {
         {pictures.length === 0 ? (
           <div className="empty">
             <FileImage size={56} strokeWidth={1.25} aria-hidden />
-            <p>Pilih satu atau banyak gambar. Satu gambar jadi satu halaman.</p>
-            <p className="quiet">Buat foto kertas, hasil Scan lebih rapi karena dilurusin dan dibersihin.</p>
+            <p>Setiap gambar menjadi satu halaman.</p>
+            <p className="quiet">Untuk foto dokumen, pakai Scan dokumen supaya hasilnya lebih rapi.</p>
           </div>
         ) : (
           <>
@@ -99,19 +99,19 @@ export function ImagesTool() {
                     <BlobImage blob={picture.result} alt={picture.name} />
                   </span>
                   <div className="page-tools">
-                    <button className="icon-button" aria-label={`Majuin gambar ${i + 1}`} disabled={i === 0} onClick={() => move(i, -1)}>
+                    <button className="icon-button" aria-label={`Pindahkan gambar ${i + 1} ke depan`} disabled={i === 0} onClick={() => move(i, -1)}>
                       <ChevronLeft />
                     </button>
                     <button
                       className="icon-button"
-                      aria-label={`Keluarin gambar ${i + 1}`}
+                      aria-label={`Hapus gambar ${i + 1}`}
                       onClick={() => setPictures(pictures.filter((p) => p !== picture))}
                     >
                       <X />
                     </button>
                     <button
                       className="icon-button"
-                      aria-label={`Mundurin gambar ${i + 1}`}
+                      aria-label={`Pindahkan gambar ${i + 1} ke belakang`}
                       disabled={i === pictures.length - 1}
                       onClick={() => move(i, 1)}
                     >
@@ -130,7 +130,7 @@ export function ImagesTool() {
         </FileButton>
         {pictures.length > 0 && (
           <button className="button primary grow" onClick={() => void build()}>
-            Jadiin PDF
+            Simpan sebagai PDF
           </button>
         )}
       </footer>

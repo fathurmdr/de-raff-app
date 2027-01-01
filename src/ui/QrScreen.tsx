@@ -33,7 +33,7 @@ export function QrScreen() {
     onFrame: async (frame) => {
       const found = await reader.current?.read(frame).catch((e) => {
         console.error(e)
-        setMessage('Pembaca kode gagal jalan. Tutup, lalu buka lagi.')
+        setMessage('Pembaca kode gagal dimuat. Tutup, lalu buka lagi.')
         return null
       })
       const sure = confirm(found ?? null)
@@ -47,10 +47,10 @@ export function QrScreen() {
     try {
       const found = await reader.current!.read(photo)
       if (found) show(found)
-      else setMessage('Nggak ada QR atau barcode di foto itu. Coba foto yang lebih dekat.')
+      else setMessage('QR atau barcode tidak ditemukan. Coba foto yang lebih dekat.')
     } catch (e) {
       console.error(e)
-      setMessage('Foto nggak bisa dibuka. Coba pakai JPG atau PNG.')
+      setMessage('Foto tidak bisa dibuka. Coba JPG atau PNG.')
     } finally {
       setReading(false)
     }
@@ -61,14 +61,14 @@ export function QrScreen() {
       <CameraTop camera={camera} />
       <Viewfinder
         camera={camera}
-        hint={message ?? (camera.blocked ? '' : 'Arahin ke QR atau barcode')}
+        hint={message ?? (camera.blocked ? '' : 'Arahkan kamera ke QR atau barcode')}
         onFiles={(f) => void readPhoto(f)}
       >
         <div className="aim" aria-hidden />
       </Viewfinder>
       <footer className="bar">
         <FileButton className="button grow" single onFiles={(f) => void readPhoto(f)}>
-          <Images aria-hidden /> Baca dari galeri
+          <Images aria-hidden /> Pilih dari galeri
         </FileButton>
       </footer>
       {code &&
@@ -103,7 +103,7 @@ function QrSheet({ text, onClose }: { text: string; onClose: () => void }) {
       {content.kind === 'link' && (
         <dl className="facts">
           <div>
-            <dt>Situs yang bakal kebuka</dt>
+            <dt>Situs tujuan</dt>
             <dd>{content.host}</dd>
           </div>
         </dl>
@@ -137,7 +137,7 @@ function QrSheet({ text, onClose }: { text: string; onClose: () => void }) {
               </div>
             )}
           </dl>
-          <p>Buat bayar, scan kode ini dari app bank atau e-wallet kamu.</p>
+          <p>Untuk membayar, scan kode ini dari aplikasi bank atau e-wallet kamu.</p>
         </>
       )}
       {(content.kind === 'link' || content.kind === 'text') && <p className="raw quiet">{text}</p>}

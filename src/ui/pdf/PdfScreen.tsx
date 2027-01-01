@@ -31,26 +31,25 @@ import './pdf.css'
 interface Tool {
   id: string
   name: string
-  about: string
   icon: LucideIcon
   view: ComponentType
 }
 
 const PDF_TOOLS: Tool[] = [
-  { id: 'gabung', name: 'Gabung', about: 'Beberapa PDF jadi satu', icon: Combine, view: MergeTool },
-  { id: 'pisah', name: 'Pisah', about: 'Ambil atau pecah halaman', icon: Scissors, view: SplitTool },
-  { id: 'atur', name: 'Atur halaman', about: 'Urutin, putar, hapus', icon: LayoutGrid, view: ArrangeTool },
-  { id: 'kecilin', name: 'Kecilin', about: 'Ukuran file lebih ringan', icon: Minimize2, view: CompressTool },
-  { id: 'ttd', name: 'Tanda tangan', about: 'Gambar atau dari foto', icon: Signature, view: SignTool },
-  { id: 'watermark', name: 'Watermark', about: 'Tulis dipakai buat apa', icon: Stamp, view: WatermarkTool },
-  { id: 'password', name: 'Password', about: 'Kunci atau buka kunci', icon: FileLock2, view: PasswordTool },
+  { id: 'gabung', name: 'Gabung PDF', icon: Combine, view: MergeTool },
+  { id: 'pisah', name: 'Pisah PDF', icon: Scissors, view: SplitTool },
+  { id: 'atur', name: 'Atur halaman', icon: LayoutGrid, view: ArrangeTool },
+  { id: 'kompres', name: 'Kompres PDF', icon: Minimize2, view: CompressTool },
+  { id: 'ttd', name: 'Tanda tangan', icon: Signature, view: SignTool },
+  { id: 'watermark', name: 'Watermark', icon: Stamp, view: WatermarkTool },
+  { id: 'password', name: 'Password', icon: FileLock2, view: PasswordTool },
 ]
 
 /** These start from pictures, so a PDF from another tool is of no use here. */
 const PICTURE_TOOLS: Tool[] = [
-  { id: 'kompres-gambar', name: 'Kompres gambar', about: 'Atur ukuran maksimal', icon: ImageDown, view: ShrinkPicturesTool },
-  { id: 'ubah-format', name: 'Ubah format', about: 'JPG, PNG, atau WebP', icon: RefreshCw, view: ConvertPicturesTool },
-  { id: 'gambar', name: 'Gambar ke PDF', about: 'Foto jadi halaman PDF', icon: FileImage, view: ImagesTool },
+  { id: 'kompres-gambar', name: 'Kompres gambar', icon: ImageDown, view: ShrinkPicturesTool },
+  { id: 'ubah-format', name: 'Ubah format', icon: RefreshCw, view: ConvertPicturesTool },
+  { id: 'gambar', name: 'Gambar ke PDF', icon: FileImage, view: ImagesTool },
 ]
 
 export function PdfScreen({ tool }: { tool?: string }) {
@@ -80,7 +79,7 @@ export function PdfScreen({ tool }: { tool?: string }) {
         {carried && (
           <div className="carried">
             <p>
-              Lanjut pakai <strong>{carried.name}.pdf</strong>. Pilih tool-nya.
+              Pilih fitur untuk <strong>{carried.name}.pdf</strong>
             </p>
             <button
               className="icon-button"
@@ -96,7 +95,7 @@ export function PdfScreen({ tool }: { tool?: string }) {
         )}
         <ToolGroup title="PDF" tools={PDF_TOOLS} />
         {!carried && <ToolGroup title="Gambar" tools={PICTURE_TOOLS} />}
-        <p className="quiet tools-note">File diproses di perangkat ini. Nggak ada yang di-upload.</p>
+        <p className="quiet tools-note">File diproses di perangkat ini dan tidak diunggah.</p>
       </main>
       <TabBar />
     </div>
@@ -108,12 +107,11 @@ function ToolGroup({ title, tools }: { title: string; tools: Tool[] }) {
     <section className="tool-group" aria-label={title}>
       <h2>{title}</h2>
       <ul className="tool-list">
-        {tools.map(({ id, name, about, icon: Icon }) => (
+        {tools.map(({ id, name, icon: Icon }) => (
           <li key={id}>
             <button className="tool-card" onClick={() => go({ screen: 'pdf', tool: id })}>
               <Icon aria-hidden strokeWidth={1.75} />
               <strong>{name}</strong>
-              <span>{about}</span>
             </button>
           </li>
         ))}

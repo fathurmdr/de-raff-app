@@ -47,7 +47,7 @@ export function TextScreen() {
       () => !stopped && setReady(true),
       (e) => {
         console.error(e)
-        if (!stopped) setMessage('Pembaca teks gagal disiapin. Cek internet, lalu buka lagi.')
+        if (!stopped) setMessage('Pembaca teks gagal dimuat. Periksa koneksi internet, lalu buka lagi.')
       },
     )
     return () => {
@@ -78,7 +78,7 @@ export function TextScreen() {
       setShot({ id: Date.now(), canvas })
     } catch (e) {
       console.error(e)
-      setMessage('Foto nggak bisa dibuka. Coba pakai JPG atau PNG.')
+      setMessage('Foto tidak bisa dibuka. Coba JPG atau PNG.')
     }
   }
 
@@ -93,10 +93,10 @@ export function TextScreen() {
     (blocked || !allowed
       ? ''
       : ready
-        ? 'Arahin ke teks, lalu jepret'
+        ? 'Arahkan kamera ke teks'
         : fraction > 0 && fraction < 1
-          ? `Download pembaca teks ${Math.round(fraction * 100)}%`
-          : 'Nyiapin pembaca teks')
+          ? `Mengunduh pembaca teks ${Math.round(fraction * 100)}%`
+          : 'Menyiapkan pembaca teks')
 
   return (
     <div className="screen dark camera lens">
@@ -116,17 +116,17 @@ export function TextScreen() {
       )}
       {download && !allowed && (
         // Without the reader there is nothing to do here, so closing goes back.
-        <Sheet title="Download pembaca teks?" onClose={() => download.accepted || back({ screen: 'home' })}>
+        <Sheet title="Unduh pembaca teks?" onClose={() => download.accepted || back({ screen: 'home' })}>
           <p>
-            Ukurannya paling banyak {Math.ceil(download.bytes / 1_000_000)} MB dan cukup sekali. Habis itu teksnya
-            dibaca di perangkat ini, tanpa internet.
+            Ukurannya paling banyak {Math.ceil(download.bytes / 1_000_000)} MB dan cukup diunduh sekali. Setelah
+            itu bisa dipakai tanpa internet.
           </p>
           <div className="sheet-actions">
             <form method="dialog">
-              <button className="button">Nanti aja</button>
+              <button className="button">Nanti</button>
             </form>
             <button className="button primary" onClick={() => setDownload({ ...download, accepted: true })}>
-              Download
+              Unduh
             </button>
           </div>
         </Sheet>
@@ -255,8 +255,8 @@ function Result({ shot, reader, onRetake }: { shot: Shot; reader: TextReader; on
         <section className="drawer" aria-label="Hasil">
           <p role={failed ? 'alert' : 'status'}>
             {failed
-              ? 'Teksnya gagal dibaca. Coba foto lagi.'
-              : 'Nggak ada teks yang kebaca. Coba lebih dekat, atau cari tempat yang lebih terang.'}
+              ? 'Teks gagal dibaca. Coba foto ulang.'
+              : 'Teks tidak ditemukan. Coba foto lebih dekat atau di tempat yang lebih terang.'}
           </p>
           <div className="lens-actions">{actions}</div>
         </section>
@@ -266,7 +266,7 @@ function Result({ shot, reader, onRetake }: { shot: Shot; reader: TextReader; on
           header={
             <>
               <p className="quiet" role="status">
-                {!done ? 'Membaca teks' : picked ? `${picked.to - picked.from + 1} kata dipilih` : 'Tap teks di foto buat milih'}
+                {!done ? 'Membaca teks' : picked ? `${picked.to - picked.from + 1} kata dipilih` : 'Ketuk teks di foto untuk memilih'}
               </p>
               {picked && (
                 <button className="pill" onClick={() => pick()}>
@@ -284,7 +284,7 @@ function Result({ shot, reader, onRetake }: { shot: Shot; reader: TextReader; on
             spellCheck={false}
           />
           <button className="button" disabled={!text} onClick={() => void copy(text)}>
-            <Copy aria-hidden /> <span aria-live="polite">{copied ?? 'Salin teks ini'}</span>
+            <Copy aria-hidden /> <span aria-live="polite">{copied ?? 'Salin teks'}</span>
           </button>
         </Drawer>
       )}
