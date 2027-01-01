@@ -17,7 +17,11 @@ export default defineConfig({
       registerType: 'prompt',
       injectRegister: false,
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
-      workbox: { globPatterns: ['**/*.{js,mjs,css,html,svg,png,woff2}'] },
+      workbox: {
+        globPatterns: ['**/*.{js,mjs,css,html,svg,png,woff2}'],
+        globIgnores: ['sw-legacy.js'],
+        importScripts: ['sw-legacy.js'],
+      },
       manifest: {
         id: '/',
         name: 'De Raff: Scan & PDF',
