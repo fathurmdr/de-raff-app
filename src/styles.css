@@ -324,6 +324,49 @@ label:has(input:focus-visible) {
   }
 }
 
+/* New version notice: over the title, clear of the buttons at the bottom. */
+.update {
+  position: fixed;
+  top: calc(10px + var(--safe-top));
+  left: 50%;
+  z-index: 5;
+  translate: -50%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: min(480px, calc(100% - 20px));
+  padding: 8px 8px 8px 16px;
+  border-radius: 20px;
+  background: var(--ink);
+  color: var(--bg);
+  box-shadow: 0 6px 24px #0005;
+  animation: drop 0.25s ease-out;
+}
+
+.update strong {
+  flex: 1;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.update .pill {
+  margin: 0;
+  background: none;
+  font-weight: 600;
+}
+
+.update .pill.primary {
+  background: var(--marker);
+  color: var(--on-marker);
+}
+
+@keyframes drop {
+  from {
+    translate: -50% -60%;
+    opacity: 0;
+  }
+}
+
 /* Home */
 .doc-list {
   display: grid;
@@ -853,7 +896,8 @@ label:has(input:focus-visible) {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sheet[open] {
+  .sheet[open],
+  .update {
     animation: none;
   }
 }

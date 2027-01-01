@@ -13,9 +13,9 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      // A new version takes over on the next launch, never in the middle of a scan.
+      // Registered in src/lib/update.ts, which asks before switching to a new version.
       registerType: 'prompt',
-      injectRegister: 'script-defer',
+      injectRegister: false,
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
       workbox: { globPatterns: ['**/*.{js,mjs,css,html,svg,png,woff2}'] },
       manifest: {
