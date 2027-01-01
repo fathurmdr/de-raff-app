@@ -1,12 +1,8 @@
 import { useEffect, useState } from 'react'
 
-const CHECK_EVERY = 60 * 60 * 1000
+/** Only the small sw.js is fetched to find out, so looking often is cheap. */
+const CHECK_EVERY = 60 * 1000
 
-/**
- * Registers the service worker, which makes the app work offline, and watches for a new
- * version. A new version is downloaded in the background and then waits. It takes over
- * when the user says so, or right when the app is opened the next time.
- */
 /** Switches to the waiting version and reloads. */
 function activate(waiting: ServiceWorker) {
   const reload = () => location.reload()
@@ -16,6 +12,11 @@ function activate(waiting: ServiceWorker) {
   waiting.postMessage({ type: 'SKIP_WAITING' })
 }
 
+/**
+ * Registers the service worker, which makes the app work offline, and watches for a new
+ * version. A new version is downloaded in the background and then waits. It takes over
+ * when the user says so, or right when the app is opened the next time.
+ */
 export function useUpdate(): { ready: boolean; apply: () => void } {
   const [waiting, setWaiting] = useState<ServiceWorker>()
 
@@ -31,7 +32,9 @@ export function useUpdate(): { ready: boolean; apply: () => void } {
       if (registration.waiting && registration.active) setWaiting(registration.waiting)
       registration.installing?.addEventListener('statechange', look)
     }
-    // An installed app can stay open for days, so also check when it comes back in view.
+    // Phones bring an app back from the background without loading it again, sometimes for
+    // days, and the browser only checks on a load. So check when it comes back in view, and
+    // now and then while it stays open.
     const check = () => {
       if (document.visibilityState !== 'visible' || Date.now() - lastCheck < CHECK_EVERY) return
       lastCheck = Date.now()
@@ -47,8 +50,10 @@ export function useUpdate(): { ready: boolean; apply: () => void } {
       look()
     }, console.error)
     document.addEventListener('visibilitychange', check)
+    const timer = setInterval(check, 10 * CHECK_EVERY)
     return () => {
       stopped = true
+      clearInterval(timer)
       registration?.removeEventListener('updatefound', look)
       document.removeEventListener('visibilitychange', check)
     }

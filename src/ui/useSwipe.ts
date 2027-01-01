@@ -1,17 +1,20 @@
-import { useRef, useState, type CSSProperties, type PointerEvent } from 'react'
+import { useRef, useState, type PointerEvent } from 'react'
 
 const MIN_DISTANCE = 60
 /** A quick flick counts too, even when it is short. Pixels per ms. */
 const FLICK = 0.4
 
-/** Horizontal swipe with the content following the finger. Leave a side out when there is no page. */
+/**
+ * Horizontal swipe. `offset` is how far the content should follow the finger, in pixels, and
+ * `undefined` when nothing is being dragged. Leave a side out when there is no page.
+ */
 export function useSwipe({ onNext, onPrevious }: { onNext?: () => void; onPrevious?: () => void }) {
   const start = useRef<{ id: number; x: number; y: number; time: number }>(undefined)
-  const [offset, setOffset] = useState(0)
+  const [offset, setOffset] = useState<number>()
 
   const stop = () => {
     start.current = undefined
-    setOffset(0)
+    setOffset(undefined)
   }
 
   const handlers = {
@@ -43,8 +46,5 @@ export function useSwipe({ onNext, onPrevious }: { onNext?: () => void; onPrevio
     },
     onPointerCancel: stop,
   }
-  const style: CSSProperties = offset
-    ? { transform: `translateX(${offset}px)` }
-    : { transition: 'transform 0.18s ease-out' }
-  return { handlers, style }
+  return { handlers, offset }
 }

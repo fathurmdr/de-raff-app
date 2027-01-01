@@ -3,14 +3,32 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPage } from '../lib/pages'
 import { go } from '../lib/router'
 
-/** An object URL for a blob that is released when it is no longer shown. */
+const urls = new Map<Blob, { url: string; users: number }>()
+
+/**
+ * An object URL for a blob that is released when it is no longer shown. A blob that moves from
+ * one screen to the next keeps its URL, so the browser can show it again without a blank frame.
+ */
 export function useBlobUrl(blob: Blob | undefined): string | undefined {
-  const [made, setMade] = useState<{ blob: Blob; url: string }>()
+  const [made, setMade] = useState<{ blob: Blob; url: string } | undefined>(() => {
+    const known = blob && urls.get(blob)
+    return known && { blob, url: known.url }
+  })
   useEffect(() => {
     if (!blob) return
-    const url = URL.createObjectURL(blob)
-    setMade({ blob, url })
-    return () => URL.revokeObjectURL(url)
+    const entry = urls.get(blob) ?? { url: URL.createObjectURL(blob), users: 0 }
+    entry.users++
+    urls.set(blob, entry)
+    setMade({ blob, url: entry.url })
+    return () => {
+      entry.users--
+      // The next screen may be about to use it.
+      setTimeout(() => {
+        if (entry.users > 0 || urls.get(blob) !== entry) return
+        urls.delete(blob)
+        URL.revokeObjectURL(entry.url)
+      }, 1000)
+    }
   }, [blob])
   // Right after a change, `made` still holds the old and already released URL.
   return made && made.blob === blob ? made.url : undefined
