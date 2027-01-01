@@ -1,11 +1,12 @@
-import { Download, FileText, FolderOpen, Share2, Wrench } from 'lucide-react'
+import { FileText, FolderOpen, Wrench } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { buildPdf, download, fileName } from '../../lib/pdf'
+import { buildPdf, fileName } from '../../lib/pdf'
 import { go } from '../../lib/router'
 import { getDoc, listDocs } from '../../lib/store'
 import { closePdf, NeedsPassword, openPdf, pageImage, type OpenPdf } from '../../pdf/open'
 import { WrongPassword } from '../../pdf/qpdf'
 import { BlobImage, Sheet } from '../common'
+import { FileActions } from '../FileActions'
 import { handOver } from './carry'
 
 const sizeFormat = new Intl.NumberFormat('id', { maximumFractionDigits: 1 })
@@ -315,23 +316,10 @@ export const unlockedNote = 'File aslinya pakai password, tapi hasil ini nggak. 
 
 export function ResultSheet({ result, onClose }: { result: Result; onClose: () => void }) {
   const [name, setName] = useState(result.name)
-  const [error, setError] = useState<string>()
   const zip = result.kind === 'zip'
-  const file = new File([result.file], zip ? fileName(name).replace(/pdf$/, 'zip') : fileName(name), {
+  const file = new File([result.file], zip ? fileName(name, 'zip') : fileName(name), {
     type: zip ? 'application/zip' : 'application/pdf',
   })
-  const canShare = Boolean(navigator.canShare?.({ files: [file] }))
-
-  async function share() {
-    try {
-      await navigator.share({ files: [file] })
-    } catch (e) {
-      if (e instanceof DOMException && e.name === 'AbortError') return
-      console.error(e)
-      setError('Nggak bisa dibagikan dari browser ini. Simpan dulu filenya.')
-    }
-  }
-
   return (
     <Sheet title="Sudah jadi" onClose={onClose}>
       <label className="field">
@@ -340,17 +328,7 @@ export function ResultSheet({ result, onClose }: { result: Result; onClose: () =
       </label>
       <p>{fileSize(file.size)}</p>
       {result.note && <p className="quiet">{result.note}</p>}
-      {error && <p role="alert" className="error-text">{error}</p>}
-      <div className="sheet-actions">
-        {canShare && (
-          <button className="button" onClick={() => void share()}>
-            <Share2 aria-hidden /> Bagikan
-          </button>
-        )}
-        <button className="button primary" onClick={() => download(file)}>
-          <Download aria-hidden /> Simpan
-        </button>
-      </div>
+      <FileActions file={file} label="Simpan" />
       {!zip && !result.locked && (
         <button
           className="button"

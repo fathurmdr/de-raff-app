@@ -1,16 +1,21 @@
+import type { Adjust } from './adjust'
 import { createRaster, type Raster } from './types'
 
 /**
  * Filters for a straightened page, done with plain image processing.
  * The AI filter is separate, see src/enhance.
  */
-export type FilterId = 'original' | 'auto' | 'gray' | 'bw'
+export type FilterId = 'original' | 'auto' | 'color' | 'gray' | 'bw'
 
-export const filters: Record<FilterId, (img: Raster) => Raster> = {
+/** Everything a page can look like: a filter from here, or the AI model (see src/enhance). */
+export type Look = FilterId | 'ai'
+
+export const filters: Record<FilterId, (img: Raster, adjust: Adjust) => Raster> = {
   original: (img) => img,
   auto: (img) => clean(img, 'color'),
+  color: brighten,
   gray: (img) => clean(img, 'gray'),
-  bw: (img) => clean(img, 'bw'),
+  bw: (img, { weight }) => clean(img, 'bw', weight),
 }
 
 interface Background {
@@ -149,9 +154,11 @@ const toneCurve = (fn: (v: number) => number) => {
   return lut
 }
 const CLEAN = toneCurve((v) => Math.min(1, Math.max(0, (v - 0.1) / 0.82)) ** 1.15)
-const BW = toneCurve((v) => smoothstep(0.6, 0.84, v))
+/** `weight` (-1..1) moves the line between ink and paper, which makes text thinner or thicker. */
+const blackWhite = (weight: number) =>
+  toneCurve((v) => smoothstep(0.6 + weight * 0.13, 0.84 + weight * 0.13, v))
 
-function clean(img: Raster, mode: 'color' | 'gray' | 'bw'): Raster {
+function clean(img: Raster, mode: 'color' | 'gray' | 'bw', weight = 0): Raster {
   const { width: w, height: h, data } = img
   const bg = estimateBackground(img)
   const out = createRaster(w, h)
@@ -182,7 +189,7 @@ function clean(img: Raster, mode: 'color' | 'gray' | 'bw'): Raster {
   }
 
   const soft = boxBlur(lum, w, h, Math.max(1, Math.round(Math.max(w, h) / 1100)))
-  const lut = mode === 'bw' ? BW : CLEAN
+  const lut = mode === 'bw' ? blackWhite(weight) : CLEAN
   for (let i = 0; i < n; i++) {
     // Unsharp mask on brightness only, so colors get no fringes.
     const diff = lum[i] - soft[i]
@@ -229,4 +236,78 @@ function boxBlur(src: Uint16Array, w: number, h: number, r: number): Float32Arra
     }
   }
   return out
+}
+
+/**
+ * For ID cards and photos: evens out the light and stretches the contrast, but treats
+ * all three channels alike, so a colored background and skin tones stay what they are.
+ */
+function brighten(img: Raster): Raster {
+  const { width: w, height: h, data } = img
+  const n = w * h
+  const { cols, rows, cell, rgb } = estimateBackground(img)
+  let light = new Float32Array(cols * rows)
+  for (let i = 0; i < light.length; i++) {
+    light[i] = rgb[i * 3] * 0.3 + rgb[i * 3 + 1] * 0.586 + rgb[i * 3 + 2] * 0.114
+  }
+  // Only the slow change of light across the page, not the print on it.
+  light = closing(light, cols, rows, 1, 14)
+  light = gridFilter(gridFilter(light, cols, rows, 1, 7, 'mean'), cols, rows, 1, 7, 'mean')
+  const reference = [...light].sort((a, b) => a - b)[Math.floor(light.length * 0.9)]
+
+  const lum = new Uint16Array(n)
+  const gains = new Float32Array(n)
+  const hist = new Uint32Array(512)
+  const brightest = new Uint32Array(512)
+  for (let y = 0; y < h; y++) {
+    const gy = Math.min(rows - 1, Math.max(0, (y + 0.5) / cell - 0.5))
+    const r0 = gy | 0
+    const r1 = Math.min(rows - 1, r0 + 1)
+    for (let x = 0; x < w; x++) {
+      const gx = Math.min(cols - 1, Math.max(0, (x + 0.5) / cell - 0.5))
+      const c0 = gx | 0
+      const c1 = Math.min(cols - 1, c0 + 1)
+      const top = light[r0 * cols + c0] * (1 - gx + c0) + light[r0 * cols + c1] * (gx - c0)
+      const low = light[r1 * cols + c0] * (1 - gx + c0) + light[r1 * cols + c1] * (gx - c0)
+      const i = y * w + x
+      const gain = Math.min(2, Math.max(0.85, reference / (top * (1 - gy + r0) + low * (gy - r0))))
+      const v = ((data[i * 4] * 77 + data[i * 4 + 1] * 150 + data[i * 4 + 2] * 29) * gain) / 256
+      gains[i] = gain
+      lum[i] = Math.round(v)
+      hist[Math.min(511, lum[i])]++
+      const max = Math.max(data[i * 4], data[i * 4 + 1], data[i * 4 + 2])
+      brightest[Math.min(511, Math.round(max * gain))]++
+    }
+  }
+
+  const percentile = (hist: Uint32Array, share: number) => {
+    let seen = 0
+    for (let v = 0; v < 512; v++) {
+      seen += hist[v]
+      if (seen >= n * share) return v
+    }
+    return 511
+  }
+  const black = Math.min(50, percentile(hist, 0.005))
+  // Measured on the strongest channel: otherwise a light blue card would clip to cyan.
+  const white = percentile(brightest, 0.92)
+  const scale = Math.min(1.8, Math.max(1, (246 - 8) / Math.max(1, white - black)))
+
+  const soft = boxBlur(lum, w, h, Math.max(1, Math.round(Math.max(w, h) / 1100)))
+  const out = createRaster(w, h)
+  for (let i = 0; i < n; i++) {
+    const diff = lum[i] - soft[i]
+    const sharpen = Math.abs(diff) < 3 ? 0 : diff * 0.4
+    for (let ch = 0; ch < 3; ch++) {
+      out.data[i * 4 + ch] = (data[i * 4 + ch] * gains[i] + sharpen - black) * scale + 8
+    }
+    out.data[i * 4 + 3] = 255
+  }
+  return out
+}
+
+/** True for the shape of ID cards, licenses and bank cards (ISO ID-1, 85.6 x 54 mm). */
+export function isCardShape(width: number, height: number): boolean {
+  const ratio = Math.max(width, height) / Math.min(width, height)
+  return Math.abs(ratio / (85.6 / 53.98) - 1) < 0.035
 }

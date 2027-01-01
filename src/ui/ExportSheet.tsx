@@ -1,8 +1,8 @@
-import { Download, Share2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { buildPdf, download, type PaperSize } from '../lib/pdf'
+import { buildPdf, type PaperSize } from '../lib/pdf'
 import type { Page } from '../lib/store'
 import { Sheet } from './common'
+import { FileActions } from './FileActions'
 
 const sizeFormat = new Intl.NumberFormat('id', { maximumFractionDigits: 1 })
 
@@ -28,20 +28,8 @@ export function ExportSheet({ name, pages, onClose }: { name: string; pages: Pag
     }
   }, [name, pages, paper])
 
-  const canShare = Boolean(file && navigator.canShare?.({ files: [file] }))
-
-  async function share() {
-    try {
-      await navigator.share({ files: [file!] })
-    } catch (e) {
-      if (e instanceof DOMException && e.name === 'AbortError') return
-      console.error(e)
-      setError('Nggak bisa dibagikan dari browser ini. Simpan PDF-nya dulu.')
-    }
-  }
-
   return (
-    <Sheet title="Jadiin PDF" onClose={onClose}>
+    <Sheet title="Simpan atau bagikan PDF" onClose={onClose}>
       <fieldset className="choices">
         <legend>Ukuran kertas</legend>
         <label>
@@ -56,16 +44,7 @@ export function ExportSheet({ name, pages, onClose }: { name: string; pages: Pag
       <p role="status" className="quiet">
         {error ?? (file ? `${pages.length} halaman, ${sizeFormat.format(file.size / 1_000_000)} MB` : 'Menyiapkan PDF')}
       </p>
-      <div className="sheet-actions">
-        {canShare && (
-          <button className="button" onClick={() => void share()}>
-            <Share2 aria-hidden /> Bagikan
-          </button>
-        )}
-        <button className="button primary" disabled={!file} onClick={() => download(file!)}>
-          <Download aria-hidden /> Simpan PDF
-        </button>
-      </div>
+      <FileActions file={file} label="Simpan PDF" />
     </Sheet>
   )
 }
