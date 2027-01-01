@@ -55,7 +55,7 @@ export function PaperCamera({
     }
   }
 
-  const hint = error ?? (blocked ? '' : quad ? 'Kertas ketemu, jepret aja' : 'Arahin ke kertas')
+  const hint = error ?? (blocked ? '' : quad ? 'Dokumen terdeteksi' : 'Arahkan kamera ke dokumen')
   return (
     <div className="screen dark camera">
       <CameraTop camera={camera} />
@@ -71,7 +71,7 @@ export function PaperCamera({
           <Images aria-hidden />
         </FileButton>
         {!blocked && (
-          <button className="shutter" aria-label="Jepret" disabled={!size || busy} onClick={() => void shoot()} />
+          <button className="shutter" aria-label="Ambil foto" disabled={!size || busy} onClick={() => void shoot()} />
         )}
       </footer>
       {busy && <Busy>{progress ?? 'Memproses foto'}</Busy>}

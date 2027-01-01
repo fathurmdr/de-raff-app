@@ -107,8 +107,8 @@ export function useImport(docId?: string) {
     if (failed) {
       setError(
         failed === files.length
-          ? 'Foto nggak bisa dibuka. Coba pakai JPG atau PNG.'
-          : `${failed} dari ${files.length} foto nggak bisa dibuka. Sisanya sudah masuk.`,
+          ? 'Foto tidak bisa dibuka. Coba JPG atau PNG.'
+          : `${failed} dari ${files.length} foto tidak bisa dibuka. Sisanya sudah ditambahkan.`,
       )
       if (failed === files.length || docId) return
     }

@@ -41,7 +41,7 @@ export function usePdfInput(onOpen: (pdf: OpenPdf) => void) {
       if (e instanceof NeedsPassword) return setAsking({ wrong: e.wrong })
       if (e instanceof WrongPassword) return setAsking({ wrong: true })
       console.error(e)
-      setError(`${item.name} nggak bisa dibuka. Filenya mungkin rusak atau bukan PDF.`)
+      setError(`${item.name} tidak bisa dibuka. File mungkin rusak atau bukan PDF.`)
       setQueue((q) => q.slice(1))
     }
   }, [])
@@ -87,7 +87,7 @@ function PasswordPrompt(props: {
 }) {
   const [busy, setBusy] = useState(false)
   return (
-    <Sheet title="File ini dikunci" onClose={props.onCancel}>
+    <Sheet title="File ini terkunci" onClose={props.onCancel}>
       <form
         className="stack"
         onSubmit={(e) => {
@@ -98,12 +98,12 @@ function PasswordPrompt(props: {
         }}
       >
         <label className="field">
-          Password buat {props.name}
+          Password untuk {props.name}
           <input name="password" type="password" autoComplete="off" required autoFocus />
         </label>
         {props.wrong && (
           <p role="alert" className="error-text">
-            Password-nya salah. Coba lagi.
+            Password salah. Coba lagi.
           </p>
         )}
         <button className="button primary" disabled={busy}>
@@ -151,7 +151,7 @@ export function PdfButtons({
   return (
     <>
       <button className={main ? 'button' : 'tool'} onClick={() => setScans(true)}>
-        <FolderOpen aria-hidden /> {main ? 'Dari scan' : 'Scan'}
+        <FolderOpen aria-hidden /> {main ? 'Hasil scan' : 'Scan'}
       </button>
       <label className={main ? 'button primary grow' : 'tool'}>
         <input
@@ -196,8 +196,8 @@ function ScanSheet({ onPick, onClose }: { onPick: (file: Incoming) => void; onCl
 
   return (
     <Sheet title="Pilih scan" onClose={onClose}>
-      {failed && <p role="alert" className="error-text">Scan-nya nggak bisa dibuka.</p>}
-      {items?.length === 0 && <p>Belum ada dokumen hasil scan di perangkat ini.</p>}
+      {failed && <p role="alert" className="error-text">Hasil scan tidak bisa dibuka.</p>}
+      {items?.length === 0 && <p>Belum ada hasil scan.</p>}
       <ul className="sheet-list">
         {items?.map(({ doc, cover }) => (
           <li key={doc.id}>
@@ -329,7 +329,7 @@ export function useRun() {
       setResult(await job(setBusy))
     } catch (e) {
       console.error(e)
-      setError('Gagal diproses. Kalau filenya besar, tutup app lain dulu atau pecah PDF-nya, terus coba lagi.')
+      setError('Gagal diproses. Kalau filenya besar, tutup aplikasi lain atau pisah dulu PDF-nya, lalu coba lagi.')
     } finally {
       setBusy(undefined)
     }
@@ -337,7 +337,7 @@ export function useRun() {
   return { run, busy, error, result, clear: () => setResult(undefined), show: setResult }
 }
 
-export const unlockedNote = 'File aslinya pakai password, tapi hasil ini nggak. Kunci lagi lewat tool Password kalau perlu.'
+export const unlockedNote = 'File asli memakai password, hasil ini tidak. Pasang lagi lewat menu Password kalau perlu.'
 
 export function Problem({ children }: { children?: ReactNode }) {
   return children ? (

@@ -7,7 +7,7 @@ const NAMES: Record<Key, string> = {
   brightness: 'Terang',
   contrast: 'Kontras',
   saturation: 'Warna',
-  weight: 'Tebal teks',
+  weight: 'Ketebalan teks',
 }
 
 /** Only the controls that do something for this look. */

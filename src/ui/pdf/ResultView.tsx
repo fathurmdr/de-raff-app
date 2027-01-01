@@ -130,7 +130,7 @@ function SaveCard({ result, open, onOpen }: { result: Result; open: boolean; onO
       actions={
         open ? (
           <div className="grow">
-            <FileActions file={file} label="Download" />
+            <FileActions file={file} label="Unduh" />
           </div>
         ) : (
           <button className="button primary grow" onClick={() => onOpen(true)}>
@@ -153,7 +153,7 @@ function SaveCard({ result, open, onOpen }: { result: Result; open: boolean; onO
             leaveLayers({ screen: 'pdf' })
           }}
         >
-          <Wrench aria-hidden /> Lanjut ke tool lain
+          <Wrench aria-hidden /> Lanjut ke fitur lain
         </button>
       )}
     </Drawer>

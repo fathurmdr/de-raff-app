@@ -7,8 +7,8 @@ const TIMES: Record<Job, { key: string; guess: number }> = {
   smooth: { key: 'de-raff-smooth-ms', guess: 180_000 },
 }
 const LABELS: Record<Job, Record<Progress['stage'], string>> = {
-  ai: { download: 'Download model AI', start: 'Nyiapin AI', clean: 'AI lagi bersihin halaman' },
-  smooth: { download: 'Download model penghalus', start: 'Nyiapin penghalus', clean: 'Lagi dihalusin' },
+  ai: { download: 'Mengunduh model AI', start: 'Menyiapkan AI', clean: 'Membersihkan halaman' },
+  smooth: { download: 'Mengunduh model penghalus', start: 'Menyiapkan penghalus', clean: 'Menghaluskan halaman' },
 }
 
 const lastTime = (job: Job) => {
@@ -30,7 +30,7 @@ export function rememberTime(job: Job, ms: number) {
 /** "sekitar 2 menit lagi", or nothing when it is nearly done. */
 function timeLeft(ms: number): string | undefined {
   if (ms < 15_000) return undefined
-  return ms < 60_000 ? 'Kurang dari semenit lagi' : `Sekitar ${Math.round(ms / 60_000)} menit lagi`
+  return ms < 60_000 ? 'Kurang dari 1 menit lagi' : `Sekitar ${Math.round(ms / 60_000)} menit lagi`
 }
 
 /**

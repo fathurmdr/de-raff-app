@@ -10,7 +10,7 @@ import { SignaturePad } from './SignaturePad'
 
 export function SignTool() {
   const { pdf, input } = useSinglePdf()
-  return pdf ? <Sign pdf={pdf} /> : <PickPdf input={input} hint="Tanda tangan pakai jari, atau ambil dari foto tanda tangan di kertas." />
+  return pdf ? <Sign pdf={pdf} /> : <PickPdf input={input} hint="Gambar tanda tangan di layar atau ambil dari foto." />
 }
 
 const START: Spot = { x: 0.55, y: 0.72, w: 0.32 }
@@ -38,8 +38,8 @@ function Sign({ pdf }: { pdf: OpenPdf }) {
         note: (
           <>
             {safe
-              ? 'Tanda tangannya sudah menyatu sama halaman. Tetap kirim ke orang yang kamu percaya, karena gambar apa pun masih bisa diedit.'
-              : 'Tanpa mode Aman, tanda tangan ini gampang diambil dari PDF-nya.'}{' '}
+              ? 'Tanda tangan sudah menyatu dengan halaman, tetapi gambar tetap bisa diedit. Kirim hanya ke orang yang kamu percaya.'
+              : 'Tanpa Mode Aman, tanda tangan mudah diambil dari PDF ini.'}{' '}
             {pdf.wasLocked && unlockedNote}
           </>
         ),
@@ -90,7 +90,7 @@ function Sign({ pdf }: { pdf: OpenPdf }) {
             </button>
             {!spots[page] ? (
               <button className="tool" onClick={() => setSpots({ ...spots, [page]: Object.values(spots)[0] ?? START })}>
-                <PenLine aria-hidden /> Taruh sini
+                <PenLine aria-hidden /> Pasang di sini
               </button>
             ) : (
               <>
@@ -101,7 +101,7 @@ function Sign({ pdf }: { pdf: OpenPdf }) {
                       setSpots(Object.fromEntries(Array.from({ length: pdf.pageCount }, (_, i) => [i, spots[page]])))
                     }
                   >
-                    <Copy aria-hidden /> Semua hal
+                    <Copy aria-hidden /> Semua halaman
                   </button>
                 )}
                 <button
@@ -135,13 +135,13 @@ function Sign({ pdf }: { pdf: OpenPdf }) {
       {sheet === 'save' && (
         <Sheet title={`Pasang di ${signed.length} halaman`} onClose={() => setSheet(undefined)}>
           <SafeSwitch on={safe} onChange={setSafe}>
-            Dilebur ke halaman biar susah diambil orang. Teks di halaman itu jadi nggak bisa disalin.
+            Tanda tangan jadi lebih sulit diambil orang lain. Teks di halaman itu tidak bisa disalin lagi.
           </SafeSwitch>
           {safe && (
             <label className="field">
               Tulisan kecil di atas tanda tangan
               <input value={purpose} maxLength={80} enterKeyHint="done" onChange={(e) => setPurpose(e.target.value)} />
-              <small>Kalau tanda tangannya dipotong orang, tulisan ini ikut kebawa. Kosongin kalau nggak mau.</small>
+              <small>Ikut terbawa kalau tanda tangan dipotong orang lain. Boleh dikosongkan.</small>
             </label>
           )}
           <button
@@ -242,7 +242,7 @@ function PageStage(props: {
         {signature && spot && bitmap && (
           <button
             className="placed"
-            aria-label="Tanda tangan. Geser, atau pakai tombol panah. Plus dan minus buat ukurannya."
+            aria-label="Tanda tangan. Geser, atau pakai tombol panah. Plus dan minus untuk mengubah ukuran."
             style={{
               left: `${spot.x * 100}%`,
               top: `${spot.y * 100}%`,

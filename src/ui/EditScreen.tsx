@@ -65,9 +65,9 @@ export function EditScreen({ pageId, step }: { pageId: string; step: 'crop' | 'f
     return (
       <div className="screen dark">
         <div className="empty">
-          <h2>Halaman ini nggak ada</h2>
+          <h2>Halaman tidak ditemukan</h2>
           <button className="button primary" onClick={() => go({ screen: 'home' }, { replace: true })}>
-            Ke daftar dokumen
+            Kembali ke beranda
           </button>
         </div>
       </div>
@@ -91,8 +91,8 @@ function CropStep({ page, edit, setEdit }: StepProps) {
   const src = useBlobUrl(page.photo)
   const [message, setMessage] = useState(
     page.corners.every((p, i) => p.x === FULL_QUAD[i].x && p.y === FULL_QUAD[i].y)
-      ? 'Tepi kertas nggak ketemu. Geser sudutnya sendiri ya.'
-      : 'Geser titiknya kalau belum pas.',
+      ? 'Tepi dokumen tidak terdeteksi. Sesuaikan sudutnya.'
+      : 'Sesuaikan sudut dokumen',
   )
 
   // A different crop needs the slow smoothing again, so that only happens when asked for.
@@ -101,7 +101,7 @@ function CropStep({ page, edit, setEdit }: StepProps) {
   async function detect() {
     const corners = await detectPhoto(page.id, page.photo).catch(() => null)
     if (corners) recrop(corners)
-    setMessage(corners ? 'Tepi kertas ketemu.' : 'Tepi kertas nggak ketemu. Geser sudutnya sendiri ya.')
+    setMessage(corners ? 'Dokumen terdeteksi' : 'Tepi dokumen tidak terdeteksi. Sesuaikan sudutnya.')
   }
 
   return (
@@ -187,7 +187,7 @@ function FilterStep({ page, edit, setEdit, knownPages }: StepProps & { knownPage
           if (stopped || e instanceof Cancelled) return
           console.error(e)
           setProgress(undefined)
-          setError('Penghalus gagal jalan di perangkat ini.')
+          setError('Haluskan tidak bisa dijalankan di perangkat ini.')
           setEdit({ ...latest.current, smooth: false })
         },
       )
@@ -216,7 +216,7 @@ function FilterStep({ page, edit, setEdit, knownPages }: StepProps & { knownPage
       (e) => {
         if (stopped || e instanceof Cancelled) return
         console.error(e)
-        setError('AI gagal jalan di perangkat ini. Balik ke filter Bersih.')
+        setError('Filter AI tidak bisa dijalankan di perangkat ini. Filter diganti ke Bersih.')
         setLook('auto')
       },
     )
@@ -359,7 +359,7 @@ function FilterStep({ page, edit, setEdit, knownPages }: StepProps & { knownPage
         await slid
         setSaving(undefined)
         setTurning(undefined)
-        setError('Halaman gagal disimpan. Cek sisa penyimpanan, lalu coba lagi.')
+        setError('Halaman gagal disimpan. Periksa sisa penyimpanan, lalu coba lagi.')
         return
       }
     }
@@ -384,7 +384,7 @@ function FilterStep({ page, edit, setEdit, knownPages }: StepProps & { knownPage
     } catch (e) {
       console.error(e)
       setSaving(undefined)
-      setError('Halaman gagal disimpan. Cek sisa penyimpanan, lalu coba lagi.')
+      setError('Halaman gagal disimpan. Periksa sisa penyimpanan, lalu coba lagi.')
     }
   }
 
@@ -406,8 +406,8 @@ function FilterStep({ page, edit, setEdit, knownPages }: StepProps & { knownPage
         {filter !== 'original' && (
           <button
             className="icon-button hold"
-            aria-label="Tahan buat lihat asli"
-            title="Tahan buat lihat asli"
+            aria-label="Tahan untuk melihat foto asli"
+            title="Tahan untuk melihat foto asli"
             aria-pressed={comparing}
             disabled={!original}
             onPointerDown={() => setComparing(true)}
@@ -514,32 +514,32 @@ function FilterStep({ page, edit, setEdit, knownPages }: StepProps & { knownPage
       </footer>
       {ask && (
         <Sheet
-          title={ask.job === 'ai' ? 'Download model AI?' : 'Haluskan halaman ini?'}
+          title={ask.job === 'ai' ? 'Unduh model AI?' : 'Haluskan halaman ini?'}
           onClose={() => setAsk(undefined)}
         >
           {ask.job === 'smooth' && (
             <p>
-              Bintik dan noise foto dihilangin, jadi hasilnya lebih halus.{' '}
+              Mengurangi bintik pada foto.{' '}
               {ask.gpu
-                ? 'Prosesnya bisa makan beberapa menit, tergantung HP-nya.'
-                : 'Browser ini nggak bisa pakai GPU, jadi satu halaman bisa makan 5 menit atau lebih.'}{' '}
-              Biarin app-nya kebuka sampai selesai.
+                ? 'Prosesnya bisa beberapa menit, tergantung HP kamu.'
+                : 'Di browser ini, satu halaman bisa butuh 5 menit atau lebih.'}{' '}
+              Jangan tutup aplikasi sampai selesai.
             </p>
           )}
           {!ask.downloaded && (
             <p>
-              Modelnya {Math.round(ask.bytes / 1_000_000)} MB dan cukup di-download sekali. Habis itu jalan di perangkat
-              ini, tanpa internet.
+              Ukurannya {Math.round(ask.bytes / 1_000_000)} MB dan cukup diunduh sekali. Setelah itu bisa dipakai tanpa
+              internet.
             </p>
           )}
           <p className="quiet">
             {ask.job === 'ai'
-              ? 'Cocok buat foto yang banyak bayangan atau pantulan. Warna dan garis tipis bisa sedikit berubah, jadi bandingin dulu sama aslinya.'
-              : 'Garis yang tipis banget bisa ikut pudar, jadi bandingin dulu sama aslinya.'}
+              ? 'Cocok untuk foto dengan banyak bayangan atau pantulan. Warna dan garis tipis bisa sedikit berubah, jadi bandingkan dengan aslinya.'
+              : 'Garis yang sangat tipis bisa ikut pudar, jadi bandingkan dengan aslinya.'}
           </p>
           <div className="sheet-actions">
             <form method="dialog">
-              <button className="button">Nanti aja</button>
+              <button className="button">Nanti</button>
             </form>
             <button
               className="button primary"
@@ -549,13 +549,13 @@ function FilterStep({ page, edit, setEdit, knownPages }: StepProps & { knownPage
                 else setEdit({ ...edit, smooth: true })
               }}
             >
-              {ask.job === 'ai' ? 'Download' : 'Haluskan'}
+              {ask.job === 'ai' ? 'Unduh' : 'Haluskan'}
             </button>
           </div>
         </Sheet>
       )}
       {image && <ImageSheet name={image.name} page={image} onClose={() => setImage(undefined)} />}
-      {saving && <Busy>{saving === 'page' ? 'Menyimpan halaman' : 'Nyiapin gambar'}</Busy>}
+      {saving && <Busy>{saving === 'page' ? 'Menyimpan halaman' : 'Menyiapkan gambar'}</Busy>}
     </div>
   )
 }

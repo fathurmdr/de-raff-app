@@ -8,7 +8,7 @@ import { ResultView } from './ResultView'
 
 export function ArrangeTool() {
   const { pdf, input } = useSinglePdf()
-  return pdf ? <Arrange pdf={pdf} /> : <PickPdf input={input} hint="Urutin, putar, atau hapus halaman PDF." />
+  return pdf ? <Arrange pdf={pdf} /> : <PickPdf input={input} hint="Urutkan, putar, atau hapus halaman PDF." />
 }
 
 interface Item {
@@ -46,7 +46,7 @@ function Arrange({ pdf }: { pdf: OpenPdf }) {
       <main className="content">
         <Problem>{error}</Problem>
         <div className="select-row">
-          <span>{at < 0 ? 'Tap halaman yang mau diatur' : `Halaman asli ${items[at].page + 1}`}</span>
+          <span>{at < 0 ? 'Ketuk halaman yang mau diatur' : `Halaman asli ${items[at].page + 1}`}</span>
           <button className="pill" disabled={history.length < 2} onClick={() => setHistory(history.slice(0, -1))}>
             <Undo2 size={16} aria-hidden /> Urungkan
           </button>
@@ -69,7 +69,7 @@ function Arrange({ pdf }: { pdf: OpenPdf }) {
       </main>
       {at >= 0 && (
         <div className="bar page-bar" role="toolbar" aria-label="Atur halaman terpilih">
-          <button className="icon-button" aria-label="Majuin" disabled={at === 0} onClick={() => moveTo(at - 1)}>
+          <button className="icon-button" aria-label="Pindahkan ke depan" disabled={at === 0} onClick={() => moveTo(at - 1)}>
             <ChevronLeft />
           </button>
           <label className="position">
@@ -84,7 +84,7 @@ function Arrange({ pdf }: { pdf: OpenPdf }) {
           </label>
           <button
             className="icon-button"
-            aria-label="Mundurin"
+            aria-label="Pindahkan ke belakang"
             disabled={at === items.length - 1}
             onClick={() => moveTo(at + 1)}
           >
@@ -111,7 +111,7 @@ function Arrange({ pdf }: { pdf: OpenPdf }) {
       )}
       <footer className="bar">
         <button className="button primary grow" disabled={history.length < 2} onClick={() => void save()}>
-          Simpan urutan
+          Simpan PDF
         </button>
       </footer>
       {busy && <Busy>{busy}</Busy>}

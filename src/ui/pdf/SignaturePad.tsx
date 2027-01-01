@@ -76,10 +76,10 @@ export function SignaturePad({ onDone, onClose }: { onDone: (signature: Signatur
     try {
       const signature = await fromPhoto(file)
       if (signature) return onDone(signature)
-      setError('Tanda tangannya nggak kelihatan di foto ini. Coba foto yang lebih dekat dan terang.')
+      setError('Tanda tangan tidak terlihat di foto ini. Coba foto yang lebih dekat dan terang.')
     } catch (e) {
       console.error(e)
-      setError('Foto nggak bisa dibuka. Coba pakai JPG atau PNG.')
+      setError('Foto tidak bisa dibuka. Coba JPG atau PNG.')
     }
   }
 

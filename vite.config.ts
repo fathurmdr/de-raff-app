@@ -68,7 +68,7 @@ export default defineConfig({
         id: '/',
         name: 'De Raff: Scan & PDF',
         short_name: 'De Raff',
-        description: 'Scan dokumen jadi PDF, langsung di HP kamu.',
+        description: 'Scan dokumen dan olah PDF langsung di HP kamu.',
         lang: 'id',
         start_url: '/',
         display: 'standalone',

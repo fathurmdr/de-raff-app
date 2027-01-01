@@ -9,8 +9,8 @@ export const isApplePhone =
 
 /** Where a saved image ends up. A website can't write to the photo gallery by itself. */
 export const SAVED_WHERE = isApplePhone
-  ? 'Biar masuk ke app Foto: tap Bagikan, terus pilih Simpan Gambar.'
-  : 'Masuk ke folder Download. Di Android biasanya langsung kelihatan di Galeri, album Download.'
+  ? 'Untuk menyimpan ke aplikasi Foto, ketuk Bagikan lalu pilih Simpan Gambar.'
+  : 'Tersimpan di folder Download. Di Android biasanya juga muncul di Galeri.'
 
 /** Save and share buttons for a finished file. Without a file yet, saving is disabled. */
 export function FileActions({ file, label }: { file?: File; label: string }) {
@@ -29,7 +29,7 @@ export function FileActions({ file, label }: { file?: File; label: string }) {
 
   return (
     <>
-      {failed && <p role="alert">Nggak bisa dibagikan dari browser ini. Simpan filenya dulu.</p>}
+      {failed && <p role="alert">Browser ini tidak bisa membagikan file. Simpan dulu filenya.</p>}
       <div className="sheet-actions">
         {canShare && (
           <button className="button" onClick={() => void share()}>

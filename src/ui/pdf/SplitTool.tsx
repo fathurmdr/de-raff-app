@@ -8,7 +8,7 @@ import { ResultView } from './ResultView'
 
 export function SplitTool() {
   const { pdf, input } = useSinglePdf()
-  return pdf ? <Split pdf={pdf} /> : <PickPdf input={input} hint="Ambil beberapa halaman saja, atau pecah jadi banyak file." />
+  return pdf ? <Split pdf={pdf} /> : <PickPdf input={input} hint="Ambil beberapa halaman, atau pisah menjadi beberapa file." />
 }
 
 function Split({ pdf }: { pdf: OpenPdf }) {
@@ -33,7 +33,7 @@ function Split({ pdf }: { pdf: OpenPdf }) {
     })
 
   const cut = () =>
-    run('Memecah PDF', async (say) => {
+    run('Memisahkan PDF', async (say) => {
       const made: Part[] = []
       for (let i = 0; i < parts; i++) {
         say(`Bagian ${i + 1} dari ${parts}`)
@@ -47,7 +47,7 @@ function Split({ pdf }: { pdf: OpenPdf }) {
           cover: <PageThumb pdf={pdf} index={pages[0]} />,
         })
       }
-      return { name: `${pdf.name} pecahan`, file: await zipFiles(made), parts: made, note, partNote: note }
+      return { name: `${pdf.name} terpisah`, file: await zipFiles(made), parts: made, note, partNote: note }
     })
 
   return (
@@ -55,12 +55,12 @@ function Split({ pdf }: { pdf: OpenPdf }) {
       <main className="content stack">
         <Problem>{error}</Problem>
         <Options
-          legend="Mau diapain?"
+          legend="Cara pisah"
           value={mode}
           onChange={setMode}
           options={[
             { value: 'ambil', label: 'Ambil halaman' },
-            { value: 'pecah', label: 'Pecah semua' },
+            { value: 'pecah', label: 'Pisah semua' },
           ]}
         />
         {mode === 'pecah' ? (
@@ -77,14 +77,14 @@ function Split({ pdf }: { pdf: OpenPdf }) {
           </label>
         ) : (
           <div className="select-row">
-            <span>{chosen.size ? `${chosen.size} dipilih` : 'Tap halaman yang mau diambil'}</span>
+            <span>{chosen.size ? `${chosen.size} dipilih` : 'Ketuk halaman yang mau diambil'}</span>
             <button
               className="pill"
               onClick={() =>
                 setChosen(chosen.size === pdf.pageCount ? new Set() : new Set(Array.from({ length: pdf.pageCount }, (_, i) => i)))
               }
             >
-              {chosen.size === pdf.pageCount ? 'Kosongin' : 'Pilih semua'}
+              {chosen.size === pdf.pageCount ? 'Batal pilih' : 'Pilih semua'}
             </button>
           </div>
         )}
@@ -111,7 +111,7 @@ function Split({ pdf }: { pdf: OpenPdf }) {
           </button>
         ) : (
           <button className="button primary grow" disabled={parts < 2} onClick={() => void cut()}>
-            Pecah jadi {parts} file
+            Pisah menjadi {parts} file
           </button>
         )}
       </footer>
