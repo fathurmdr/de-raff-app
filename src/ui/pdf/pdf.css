@@ -590,21 +590,73 @@
 }
 
 .viewer {
+  position: relative;
   flex: 1;
   min-height: 0;
-  margin: 4px 0 8px;
-  padding: 0 16px;
   overflow: hidden;
-  touch-action: none;
   user-select: none;
   -webkit-user-select: none;
 }
 
+.viewer.swipe {
+  margin: 4px 0 8px;
+  padding: 0 16px;
+  touch-action: none;
+}
+
+.scroller {
+  height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  /* Two fingers are for our own zoom, not for the browser's. */
+  touch-action: pan-x pan-y;
+}
+
+.scroller:focus-visible,
 .viewer:focus-visible {
   outline-offset: -3px;
 }
 
-/* The pages lie next to each other, and the strip moves. */
+/* Bigger than the screen when zoomed in, so nothing may shrink it. */
+.pages-sheet {
+  position: relative;
+  transform-origin: 0 0;
+}
+
+.pdf-page {
+  position: absolute;
+  background: #fff;
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+.pdf-page img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.page-count {
+  position: absolute;
+  top: 12px;
+  right: 24px;
+  padding: 4px 12px;
+  border-radius: 14px;
+  background: #0d0e10b8;
+  color: #f2f3f5;
+  font-size: 0.875rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+
+.page-count[data-shown='true'] {
+  opacity: 1;
+}
+
+/* The pictures lie next to each other, and the strip moves. */
 .leaves {
   --step: calc(100% + 32px);
   position: relative;

@@ -231,19 +231,34 @@ export function useSinglePdf() {
 let drawing: Promise<unknown> = Promise.resolve()
 const cache = new WeakMap<OpenPdf, Map<string, Blob>>()
 
+/** Large pictures that are kept. Far more than are on the screen at once. */
+const KEPT = 24
+const isLarge = (key: string) => Number(key.split('/')[1]) >= 1000
+
+/** The ones used longest ago are dropped, or a thick PDF would fill the phone. */
+function keep(pdf: OpenPdf, key: string, blob: Blob) {
+  const known = cache.get(pdf) ?? new Map<string, Blob>()
+  cache.set(pdf, known)
+  known.delete(key)
+  known.set(key, blob)
+  const large = [...known.keys()].filter(isLarge)
+  for (const old of large.slice(0, -KEPT)) known.delete(old)
+}
+
 export function usePageImage(pdf: OpenPdf, index: number, maxSide: number, wanted = true): Blob | undefined {
   const [, redraw] = useState(0)
   const key = `${index}/${maxSide}`
   const ready = cache.get(pdf)?.get(key)
   useEffect(() => {
-    if (!wanted || cache.get(pdf)?.has(key)) return
+    if (!wanted) return
+    const made = cache.get(pdf)?.get(key)
+    if (made) return keep(pdf, key, made)
     let stopped = false
     drawing = drawing.then(async () => {
       if (stopped || cache.get(pdf)?.has(key)) return
       try {
         const blob = await pageImage(pdf, index, maxSide)
-        const known = cache.get(pdf) ?? new Map<string, Blob>()
-        cache.set(pdf, known.set(key, blob))
+        keep(pdf, key, blob)
         if (!stopped) redraw((n) => n + 1)
       } catch (e) {
         if (!stopped) console.error(e)
