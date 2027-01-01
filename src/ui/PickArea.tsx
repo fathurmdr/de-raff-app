@@ -50,7 +50,6 @@ export function PickArea({
   canvas,
   words,
   lines,
-  waiting,
   range,
   onRange,
   menu,
@@ -59,8 +58,6 @@ export function PickArea({
   /** In reading order. Quads are fractions of the picture. */
   words: PickWord[]
   lines: Quad[]
-  /** Lines that are found but not read yet. */
-  waiting: Quad[]
   range?: Range
   onRange?: (range?: Range) => void
   menu: ReactNode
@@ -218,8 +215,7 @@ export function PickArea({
       onPointerCancel={onPointerEnd}
     >
       <div className="pick-marks" style={place}>
-        <Marks quads={waiting} className="waiting" />
-        <Marks quads={lines} />
+        {lines.length > 0 && <Marks quads={lines} className="lines" />}
         <Marks quads={blocks} className="picked" />
       </div>
       {picked.length > 0 && (

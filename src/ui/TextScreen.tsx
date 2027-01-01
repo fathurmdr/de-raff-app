@@ -1,4 +1,4 @@
-import { Copy, Images, RotateCcw, TextSelect } from 'lucide-react'
+import { Copy, Images, LoaderCircle, RotateCcw, TextSelect } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Quad } from '../imaging/types'
 import { ocrDownloadSize, TextReader } from '../ocr'
@@ -24,13 +24,13 @@ interface Shot {
  * Nothing is saved.
  */
 export function TextScreen() {
-  const camera = useCamera({ width: 2560, height: 1440 })
+  const [shot, setShot] = useState<Shot>()
+  const camera = useCamera({ width: 2560, height: 1440 }, shot !== undefined)
   const { videoRef, size, blocked } = camera
   const reader = useRef<TextReader>(null)
   const [download, setDownload] = useState<{ bytes: number; accepted: boolean }>()
   const [fraction, setFraction] = useState(0)
   const [ready, setReady] = useState(false)
-  const [shot, setShot] = useState<Shot>()
   const [message, setMessage] = useState<string>()
   const allowed = download?.accepted ?? false
 
@@ -135,6 +135,11 @@ export function TextScreen() {
   )
 }
 
+interface Line {
+  quad: Quad
+  words: Word[]
+}
+
 interface Piece extends Word {
   /** Position in reading order. */
   order: number
@@ -144,8 +149,8 @@ interface Piece extends Word {
 /** The frozen picture with its text on top, and a card below it with the text that gets copied. */
 function Result({ shot, reader, onRetake }: { shot: Shot; reader: TextReader; onRetake: () => void }) {
   const { canvas } = shot
-  /** `words` is missing for lines that are still being read. */
-  const [lines, setLines] = useState<{ quad: Quad; words?: Word[] }[]>([])
+  const [lines, setLines] = useState<Line[]>([])
+  const [progress, setProgress] = useState(0)
   const [done, setDone] = useState(false)
   const [failed, setFailed] = useState(false)
   const [picked, setPicked] = useState<Range>()
@@ -154,14 +159,24 @@ function Result({ shot, reader, onRetake }: { shot: Shot; reader: TextReader; on
 
   useEffect(() => {
     let stopped = false
+    // Kept here until all lines are read, so they show up together.
+    const found: Line[] = []
+    let count = 0
     reader
       .ask({ type: 'read', image: pixels(canvas), maxSide: READ_SIDE }, (a) => {
         if (stopped) return
-        if (a.type === 'found') setLines(a.quads.map((quad) => ({ quad })))
-        if (a.type === 'words') setLines((all) => all.map((l, i) => (i === a.index ? { ...l, words: a.words } : l)))
+        if (a.type === 'found') found.push(...a.quads.map((quad) => ({ quad, words: [] })))
+        if (a.type === 'words') {
+          found[a.index].words = a.words
+          setProgress(++count / found.length)
+        }
       })
       .then(
-        () => !stopped && setDone(true),
+        () => {
+          if (stopped) return
+          setLines(found.filter((l) => l.words.length))
+          setDone(true)
+        },
         (e) => {
           console.error(e)
           if (!stopped) setFailed(true)
@@ -175,12 +190,11 @@ function Result({ shot, reader, onRetake }: { shot: Shot; reader: TextReader; on
   const rows = useMemo(() => {
     const inPixels = lines
       .map((l, line) => ({ ...l, line }))
-      .filter((l) => l.words?.length)
       .map((l) => ({ ...l, quad: l.quad.map((p) => ({ x: p.x * canvas.width, y: p.y * canvas.height })) as Quad }))
     let order = 0
     return toRows(inPixels).map(({ row, gap }) => ({
       gap,
-      row: row.flatMap((line) => line.words!.map((w): Piece => ({ ...w, order: order++, line: line.line }))),
+      row: row.flatMap((line) => line.words.map((w): Piece => ({ ...w, order: order++, line: line.line }))),
     }))
   }, [lines, canvas])
   const pieces = useMemo(() => rows.flatMap((r) => r.row), [rows])
@@ -191,8 +205,6 @@ function Result({ shot, reader, onRetake }: { shot: Shot; reader: TextReader; on
   }
 
   const text = edited ?? toText(rows, picked && ((w) => w.order >= picked.from && w.order <= picked.to))
-  const waiting = lines.filter((l) => !l.words).map((l) => l.quad)
-  const read = lines.filter((l) => l.words?.length).map((l) => l.quad)
 
   const actions = (
     <>
@@ -222,16 +234,22 @@ function Result({ shot, reader, onRetake }: { shot: Shot; reader: TextReader; on
   return (
     <>
       <div className="lens-shot">
-        {/* While reading, words still change places, so picking starts after that. */}
         <PickArea
           canvas={canvas}
           words={pieces}
-          lines={read}
-          waiting={waiting}
+          lines={lines.map((l) => l.quad)}
           range={picked}
           onRange={done ? pick : undefined}
           menu={menu}
         />
+        {!done && !failed && (
+          // The card below says the same to screen readers.
+          <div className="reading" aria-hidden>
+            <p>
+              <LoaderCircle className="spin" /> Membaca teks{progress > 0 && ` ${Math.round(progress * 100)}%`}
+            </p>
+          </div>
+        )}
       </div>
       {failed || (done && !pieces.length) ? (
         <section className="drawer" aria-label="Hasil">
