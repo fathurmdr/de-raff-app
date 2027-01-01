@@ -1038,6 +1038,29 @@ a.button.primary {
   height: 46dvh;
 }
 
+/* As tall as what is in it. Browsers that can't animate that jump to the new height. */
+.drawer.fit .drawer-body {
+  interpolate-size: allow-keywords;
+  gap: 14px;
+  max-height: 56dvh;
+  overflow-y: auto;
+  touch-action: pan-y;
+}
+
+.drawer.fit.open .drawer-body {
+  height: auto;
+}
+
+.drawer.fit .drawer-body > * {
+  flex: none;
+}
+
+.drawer.fit input {
+  background: var(--bg);
+  user-select: text;
+  -webkit-user-select: text;
+}
+
 .drawer textarea {
   flex: 1;
   min-height: 0;

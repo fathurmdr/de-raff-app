@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from 'react'
 import { closePdf, type OpenPdf } from '../../pdf/open'
 import { arrange } from '../../pdf/tools'
 import { Busy } from '../common'
-import { fileSize, PageThumb, PdfButtons, PickPdf, Problem, ResultSheet, unlockedNote, usePdfInput, useRun } from './parts'
+import { fileSize, PageThumb, PdfButtons, PickPdf, Problem, unlockedNote, usePdfInput, useRun } from './parts'
+import { ResultView } from './ResultView'
 
 export function MergeTool() {
   const [files, setFiles] = useState<OpenPdf[]>([])
@@ -87,7 +88,7 @@ export function MergeTool() {
       </footer>
       {input.prompt}
       {busy && <Busy>{busy}</Busy>}
-      {result && <ResultSheet result={result} onClose={clear} />}
+      {result && <ResultView result={result} onClose={clear} />}
     </>
   )
 }

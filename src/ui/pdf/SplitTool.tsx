@@ -5,7 +5,8 @@ import { fileName } from '../../lib/pdf'
 import type { OpenPdf } from '../../pdf/open'
 import { arrange } from '../../pdf/tools'
 import { Busy } from '../common'
-import { Options, PageThumb, PickPdf, Problem, ResultSheet, unlockedNote, useRun, useSinglePdf } from './parts'
+import { Options, PageThumb, PickPdf, Problem, unlockedNote, useRun, useSinglePdf, type Part } from './parts'
+import { ResultView } from './ResultView'
 
 export function SplitTool() {
   const { pdf, input } = useSinglePdf()
@@ -36,12 +37,15 @@ function Split({ pdf }: { pdf: OpenPdf }) {
   const cut = () =>
     run('Memecah PDF', async (say) => {
       const files: Record<string, Uint8Array> = {}
+      const made: Part[] = []
       for (let i = 0; i < parts; i++) {
         say(`Bagian ${i + 1} dari ${parts}`)
         const pages = Array.from({ length: Math.min(every, pdf.pageCount - i * every) }, (_, k) => i * every + k)
         const part = await arrange([pdf.file], pages.map((page) => ({ file: 0, page })))
         const number = String(i + 1).padStart(String(parts).length, '0')
-        files[fileName(`${pdf.name.slice(0, 80)} ${number}`)] = new Uint8Array(await part.arrayBuffer())
+        const name = `${pdf.name.slice(0, 80)} ${number}`
+        files[fileName(name)] = new Uint8Array(await part.arrayBuffer())
+        made.push({ name, file: part, pages: pages.length, cover: <PageThumb pdf={pdf} index={pages[0]} /> })
       }
       const packed = await new Promise<Uint8Array>((resolve, reject) =>
         // PDFs are packed already, so the zip only bundles them.
@@ -50,12 +54,8 @@ function Split({ pdf }: { pdf: OpenPdf }) {
       return {
         name: `${pdf.name} pecahan`,
         file: new Blob([packed as Uint8Array<ArrayBuffer>]),
-        kind: 'zip',
-        note: (
-          <>
-            {parts} PDF dalam satu file ZIP. {note}
-          </>
-        ),
+        parts: made,
+        note,
       }
     })
 
@@ -125,7 +125,7 @@ function Split({ pdf }: { pdf: OpenPdf }) {
         )}
       </footer>
       {busy && <Busy>{busy}</Busy>}
-      {result && <ResultSheet result={result} onClose={clear} />}
+      {result && <ResultView result={result} onClose={clear} />}
     </>
   )
 }

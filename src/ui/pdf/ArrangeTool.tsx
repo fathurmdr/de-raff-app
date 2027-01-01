@@ -3,7 +3,8 @@ import { useState } from 'react'
 import type { OpenPdf } from '../../pdf/open'
 import { arrange } from '../../pdf/tools'
 import { Busy } from '../common'
-import { PageThumb, PickPdf, Problem, ResultSheet, unlockedNote, useRun, useSinglePdf } from './parts'
+import { PageThumb, PickPdf, Problem, unlockedNote, useRun, useSinglePdf } from './parts'
+import { ResultView } from './ResultView'
 
 export function ArrangeTool() {
   const { pdf, input } = useSinglePdf()
@@ -114,7 +115,7 @@ function Arrange({ pdf }: { pdf: OpenPdf }) {
         </button>
       </footer>
       {busy && <Busy>{busy}</Busy>}
-      {result && <ResultSheet result={result} onClose={clear} />}
+      {result && <ResultView result={result} onClose={clear} />}
     </>
   )
 }

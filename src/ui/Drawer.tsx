@@ -9,12 +9,33 @@ const ENOUGH = 40
  * A card at the bottom that starts out small. Tapping its top or dragging the card up
  * shows `children`. The header and the actions stay in reach either way.
  */
-export function Drawer({ header, actions, children }: { header: ReactNode; actions: ReactNode; children: ReactNode }) {
+export function Drawer({
+  header,
+  actions,
+  children,
+  what = 'teks',
+  fit,
+  open: wanted,
+  onOpen,
+}: {
+  header: ReactNode
+  actions: ReactNode
+  children: ReactNode
+  /** What opening it shows, for screen readers. */
+  what?: string
+  /** As tall as its contents when open, instead of a fixed height. */
+  fit?: boolean
+  /** Only for a parent that opens and closes it too. */
+  open?: boolean
+  onOpen?: (open: boolean) => void
+}) {
   const body = useRef<HTMLDivElement>(null)
-  const [open, setOpen] = useState(false)
+  const [own, setOwn] = useState(false)
+  const open = wanted ?? own
+  const setOpen = onOpen ?? setOwn
   /** Height of the body while a finger drags it. */
   const [height, setHeight] = useState<number>()
-  const drag = useRef<{ id: number; y: number; from: number; moved: boolean } | null>(null)
+  const drag = useRef<{ id: number; y: number; from: number; most: number; moved: boolean } | null>(null)
   /** The click that follows a drag must not press the button under the finger. */
   const swallow = useRef(false)
 
@@ -22,7 +43,8 @@ export function Drawer({ header, actions, children }: { header: ReactNode; actio
     swallow.current = false
     // The text scrolls and selects by itself.
     if (drag.current || body.current!.contains(e.target as Node)) return
-    drag.current = { id: e.pointerId, y: e.clientY, from: body.current!.offsetHeight, moved: false }
+    const { offsetHeight, scrollHeight } = body.current!
+    drag.current = { id: e.pointerId, y: e.clientY, from: offsetHeight, most: fit ? scrollHeight : Infinity, moved: false }
   }
 
   function onPointerMove(e: PointerEvent) {
@@ -33,7 +55,7 @@ export function Drawer({ header, actions, children }: { header: ReactNode; actio
       d.moved = true
       e.currentTarget.setPointerCapture(e.pointerId)
     }
-    setHeight(Math.max(0, d.from + d.y - e.clientY))
+    setHeight(Math.min(d.most, Math.max(0, d.from + d.y - e.clientY)))
   }
 
   function onPointerEnd(e: PointerEvent) {
@@ -49,7 +71,7 @@ export function Drawer({ header, actions, children }: { header: ReactNode; actio
 
   return (
     <section
-      className={open ? 'drawer open' : 'drawer'}
+      className={`drawer${open ? ' open' : ''}${fit ? ' fit' : ''}`}
       aria-label="Hasil"
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
@@ -63,7 +85,7 @@ export function Drawer({ header, actions, children }: { header: ReactNode; actio
       <div className="drawer-header">
         <button
           className="drawer-handle"
-          aria-label={open ? 'Tutup teks' : 'Lihat teks'}
+          aria-label={`${open ? 'Tutup' : 'Lihat'} ${what}`}
           aria-expanded={open}
           onClick={() => setOpen(!open)}
         />

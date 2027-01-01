@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import type { OpenPdf } from '../../pdf/open'
 import { paintWatermark, stampFlat, stampLayer, type Strength } from '../../pdf/stamp'
 import { Busy } from '../common'
-import { Options, PickPdf, Problem, ResultSheet, SafeSwitch, today, unlockedNote, usePageImage, useRun, useSinglePdf } from './parts'
+import { Options, PickPdf, Problem, SafeSwitch, today, unlockedNote, usePageImage, useRun, useSinglePdf } from './parts'
+import { ResultView } from './ResultView'
 
 export function WatermarkTool() {
   const { pdf, input } = useSinglePdf()
@@ -81,7 +82,7 @@ function Watermark({ pdf }: { pdf: OpenPdf }) {
         </button>
       </footer>
       {busy && <Busy>{busy}</Busy>}
-      {result && <ResultSheet result={result} onClose={clear} />}
+      {result && <ResultView result={result} edit="Ubah" onClose={clear} />}
     </>
   )
 }

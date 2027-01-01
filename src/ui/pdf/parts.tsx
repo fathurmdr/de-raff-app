@@ -1,12 +1,10 @@
-import { FileText, FolderOpen, Wrench } from 'lucide-react'
+import { FileText, FolderOpen } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { buildPdf, fileName } from '../../lib/pdf'
-import { go } from '../../lib/router'
+import { buildPdf } from '../../lib/pdf'
 import { getDoc, listDocs } from '../../lib/store'
 import { closePdf, NeedsPassword, openPdf, pageImage, type OpenPdf } from '../../pdf/open'
 import { WrongPassword } from '../../pdf/qpdf'
 import { BlobImage, Sheet } from '../common'
-import { FileActions } from '../FileActions'
 import { handOver } from './carry'
 
 const sizeFormat = new Intl.NumberFormat('id', { maximumFractionDigits: 1 })
@@ -287,10 +285,20 @@ export interface Result {
   /** Without the extension. */
   name: string
   file: Blob
+  /** One line that is always in view. The file size when left out. */
+  summary?: string
   note?: ReactNode
-  kind?: 'pdf' | 'zip'
-  /** The result opens only with a password, so it can't go to another tool as it is. */
-  locked?: boolean
+  /** The result opens only with this, so it can't go to another tool as it is. */
+  password?: string
+  /** The files inside, when `file` is a ZIP. */
+  parts?: Part[]
+}
+
+export interface Part {
+  name: string
+  file: Blob
+  pages: number
+  cover: ReactNode
 }
 
 export function useRun() {
@@ -313,36 +321,6 @@ export function useRun() {
 }
 
 export const unlockedNote = 'File aslinya pakai password, tapi hasil ini nggak. Kunci lagi lewat tool Password kalau perlu.'
-
-export function ResultSheet({ result, onClose }: { result: Result; onClose: () => void }) {
-  const [name, setName] = useState(result.name)
-  const zip = result.kind === 'zip'
-  const file = new File([result.file], zip ? fileName(name, 'zip') : fileName(name), {
-    type: zip ? 'application/zip' : 'application/pdf',
-  })
-  return (
-    <Sheet title="Sudah jadi" onClose={onClose}>
-      <label className="field">
-        Nama file
-        <input value={name} maxLength={100} onChange={(e) => setName(e.target.value)} enterKeyHint="done" />
-      </label>
-      <p>{fileSize(file.size)}</p>
-      {result.note && <p className="quiet">{result.note}</p>}
-      <FileActions file={file} label="Simpan" />
-      {!zip && !result.locked && (
-        <button
-          className="button"
-          onClick={() => {
-            handOver.give({ name: file.name.replace(/\.pdf$/, ''), file: result.file })
-            go({ screen: 'pdf' }, { replace: true })
-          }}
-        >
-          <Wrench aria-hidden /> Lanjut ke tool lain
-        </button>
-      )}
-    </Sheet>
-  )
-}
 
 export function Problem({ children }: { children?: ReactNode }) {
   return children ? (

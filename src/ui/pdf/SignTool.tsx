@@ -4,7 +4,8 @@ import type { OpenPdf } from '../../pdf/open'
 import type { Signature } from '../../pdf/signature'
 import { paintSignature, stampFlat, stampLayer, type Spot } from '../../pdf/stamp'
 import { Busy, Sheet } from '../common'
-import { PickPdf, Problem, ResultSheet, SafeSwitch, today, unlockedNote, usePageImage, useRun, useSinglePdf } from './parts'
+import { PickPdf, Problem, SafeSwitch, today, unlockedNote, usePageImage, useRun, useSinglePdf } from './parts'
+import { ResultView } from './ResultView'
 import { SignaturePad } from './SignaturePad'
 
 export function SignTool() {
@@ -155,7 +156,7 @@ function Sign({ pdf }: { pdf: OpenPdf }) {
         </Sheet>
       )}
       {busy && <Busy>{busy}</Busy>}
-      {result && <ResultSheet result={result} onClose={clear} />}
+      {result && <ResultView result={result} edit="Geser posisi" onClose={clear} />}
     </>
   )
 }

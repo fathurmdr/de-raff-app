@@ -3,7 +3,8 @@ import { useState } from 'react'
 import { buildPdf, type PaperSize } from '../../lib/pdf'
 import { release, toBlob } from '../../pdf/open'
 import { BlobImage, Busy, FileButton } from '../common'
-import { Options, Problem, ResultSheet, today, useRun } from './parts'
+import { Options, Problem, today, useRun } from './parts'
+import { ResultView } from './ResultView'
 
 interface Picture {
   id: string
@@ -134,7 +135,7 @@ export function ImagesTool() {
         )}
       </footer>
       {(loading ?? busy) && <Busy>{loading ?? busy}</Busy>}
-      {result && <ResultSheet result={result} onClose={clear} />}
+      {result && <ResultView result={result} onClose={clear} />}
     </>
   )
 }

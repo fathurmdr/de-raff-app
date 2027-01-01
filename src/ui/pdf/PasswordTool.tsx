@@ -3,7 +3,8 @@ import { useState } from 'react'
 import type { OpenPdf } from '../../pdf/open'
 import { lock } from '../../pdf/tools'
 import { Busy } from '../common'
-import { fileSize, PageThumb, PickPdf, Problem, ResultSheet, useRun, useSinglePdf } from './parts'
+import { fileSize, PageThumb, PickPdf, Problem, useRun, useSinglePdf } from './parts'
+import { ResultView } from './ResultView'
 
 export function PasswordTool() {
   const { pdf, input } = useSinglePdf()
@@ -23,7 +24,7 @@ function Password({ pdf }: { pdf: OpenPdf }) {
     run('Mengunci PDF', async () => ({
       name: `${pdf.name} terkunci`,
       file: await lock(pdf.file, password),
-      locked: true,
+      password,
       note: 'Simpan password-nya baik-baik. Kalau lupa, file ini nggak bisa dibuka lagi, termasuk sama app ini.',
     }))
 
@@ -94,7 +95,7 @@ function Password({ pdf }: { pdf: OpenPdf }) {
         </button>
       </footer>
       {busy && <Busy>{busy}</Busy>}
-      {result && <ResultSheet result={result} onClose={clear} />}
+      {result && <ResultView result={result} onClose={clear} />}
     </>
   )
 }

@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react'
+import { useEffect, useRef, useSyncExternalStore } from 'react'
 
 /** Hash routes, so the phone's back button works and any static host can serve the app. */
 export type Route =
@@ -53,6 +53,40 @@ export function go(route: Route, options: { replace?: boolean } = {}) {
 export function back(fallback: Route) {
   if (depth() > 0) history.back()
   else go(fallback, { replace: true })
+}
+
+/**
+ * Something that covers a screen, such as a result, gets a history entry with the same address.
+ * The phone's back button then closes that and not the screen below, where the work would be lost.
+ */
+const layer = () => (history.state as { layer?: number } | null)?.layer ?? 0
+
+// After a reload nothing covers the screen anymore.
+if (typeof history !== 'undefined' && layer()) history.go(-layer())
+
+/** `level` is 1 on top of a screen, 2 on top of that. Returns what closes it. */
+export function useLayer(level: number, onClose: () => void) {
+  const closed = useRef(onClose)
+  useEffect(() => {
+    closed.current = onClose
+  })
+  useEffect(() => {
+    if (layer() < level) history.pushState({ depth: depth() + 1, layer: level }, '')
+    const listener = () => layer() < level && closed.current()
+    window.addEventListener('popstate', listener)
+    return () => window.removeEventListener('popstate', listener)
+  }, [level])
+  return () => {
+    if (layer() >= level) history.back()
+  }
+}
+
+/** Closes all layers, and shows `route` in place of the screen below them. */
+export function leaveLayers(route: Route) {
+  const count = layer()
+  if (!count) return go(route, { replace: true })
+  window.addEventListener('popstate', () => go(route, { replace: true }), { once: true })
+  history.go(-count)
 }
 
 const subscribe = (listener: () => void) => {

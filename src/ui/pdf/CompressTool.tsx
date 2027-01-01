@@ -2,7 +2,8 @@ import { useState } from 'react'
 import type { OpenPdf } from '../../pdf/open'
 import { compress, type Level } from '../../pdf/tools'
 import { Busy } from '../common'
-import { fileSize, Options, PageThumb, PickPdf, Problem, ResultSheet, unlockedNote, useRun, useSinglePdf } from './parts'
+import { fileSize, Options, PageThumb, PickPdf, Problem, unlockedNote, useRun, useSinglePdf } from './parts'
+import { ResultView } from './ResultView'
 
 export function CompressTool() {
   const { pdf, input } = useSinglePdf()
@@ -20,14 +21,11 @@ function Compress({ pdf }: { pdf: OpenPdf }) {
       return {
         name: `${pdf.name} kecil`,
         file,
-        note: (
-          <>
-            {saved > 0
-              ? `Dari ${fileSize(pdf.file.size)}, lebih kecil ${saved}%.`
-              : 'File ini sudah padat, jadi ukurannya nggak berubah.'}{' '}
-            {pdf.wasLocked && unlockedNote}
-          </>
-        ),
+        summary:
+          saved > 0
+            ? `${fileSize(pdf.file.size)} jadi ${fileSize(file.size)}, lebih kecil ${saved}%`
+            : `Tetap ${fileSize(file.size)}, file ini sudah padat`,
+        note: pdf.wasLocked && unlockedNote,
       }
     })
 
@@ -64,7 +62,7 @@ function Compress({ pdf }: { pdf: OpenPdf }) {
         </button>
       </footer>
       {busy && <Busy>{busy}</Busy>}
-      {result && <ResultSheet result={result} onClose={clear} />}
+      {result && <ResultView result={result} onClose={clear} />}
     </>
   )
 }
