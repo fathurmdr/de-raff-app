@@ -8,10 +8,9 @@ import { back } from '../lib/router'
 import { CameraTop, useCamera, Viewfinder } from './camera'
 import { FileButton, Sheet, useCopy } from './common'
 import { Drawer } from './Drawer'
-import { Marks, PickArea, type Range } from './PickArea'
+import { PickArea, type Range } from './PickArea'
 
-/** Small frames while aiming, for speed. The picture that is read is larger, for small print. */
-const LIVE_SIDE = 640
+/** Text is looked for at this size. */
 const READ_SIDE = 1600
 const MAX_PHOTO = 2600
 
@@ -31,7 +30,6 @@ export function TextScreen() {
   const [download, setDownload] = useState<{ bytes: number; accepted: boolean }>()
   const [fraction, setFraction] = useState(0)
   const [ready, setReady] = useState(false)
-  const [found, setFound] = useState<Quad[]>([])
   const [shot, setShot] = useState<Shot>()
   const [message, setMessage] = useState<string>()
   const allowed = download?.accepted ?? false
@@ -59,30 +57,7 @@ export function TextScreen() {
     }
   }, [allowed])
 
-  // Marks the text in the frame while aiming. One frame at a time, so slow phones keep up.
   const aiming = ready && !shot && !blocked && size !== undefined
-  useEffect(() => {
-    if (!aiming) return
-    let stopped = false
-    let timer: ReturnType<typeof setTimeout>
-    const tick = async () => {
-      const frame = grab(videoRef.current, LIVE_SIDE)
-      if (frame) {
-        await reader.current
-          ?.ask({ type: 'find', image: pixels(frame), maxSide: LIVE_SIDE }, (a) => {
-            if (!stopped && a.type === 'found') setFound(a.quads)
-          })
-          .catch(console.error)
-      }
-      if (!stopped) timer = setTimeout(() => void tick(), 60)
-    }
-    void tick()
-    return () => {
-      stopped = true
-      clearTimeout(timer)
-      setFound([])
-    }
-  }, [aiming, videoRef])
 
   function shoot() {
     const canvas = grab(videoRef.current, MAX_PHOTO)
@@ -118,9 +93,7 @@ export function TextScreen() {
     (blocked || !allowed
       ? ''
       : ready
-        ? found.length
-          ? 'Teksnya ketemu, tekan tombolnya'
-          : 'Arahin ke teksnya'
+        ? 'Arahin ke teks, lalu jepret'
         : fraction > 0 && fraction < 1
           ? `Download pembaca teks ${Math.round(fraction * 100)}%`
           : 'Nyiapin pembaca teks')
@@ -128,9 +101,7 @@ export function TextScreen() {
   return (
     <div className="screen dark camera lens">
       <CameraTop camera={camera} />
-      <Viewfinder camera={camera} hint={shot ? '' : hint} onFiles={(f) => void openPhoto(f)}>
-        {!shot && <Marks quads={found} />}
-      </Viewfinder>
+      <Viewfinder camera={camera} hint={shot ? '' : hint} onFiles={(f) => void openPhoto(f)} />
       {shot && ready && reader.current ? (
         <Result key={shot.id} shot={shot} reader={reader.current} onRetake={retake} />
       ) : (

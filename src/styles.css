@@ -765,8 +765,6 @@ a.button.primary {
 
 .lens .viewfinder video {
   object-fit: cover;
-  /* Slightly dimmed, so the marks show on white paper. */
-  opacity: 0.82;
 }
 
 .lens .viewfinder .hint {
@@ -797,17 +795,18 @@ a.button.primary {
   background: linear-gradient(transparent, #0d0e10b3);
 }
 
-.lens svg[viewBox='0 0 1000 1000'] {
+.pick-marks svg {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   overflow: visible;
-  opacity: 0.38;
+  opacity: 0.5;
+  mix-blend-mode: overlay;
 }
 
 /* The stroke rounds the corners. Opacity is on the whole drawing, so overlaps don't show. */
-.lens polygon {
+.pick-marks polygon {
   fill: #fff;
   stroke: #fff;
   stroke-width: 5;
@@ -815,7 +814,7 @@ a.button.primary {
   vector-effect: non-scaling-stroke;
 }
 
-.lens .pick-marks svg.waiting {
+.pick-marks svg.waiting {
   animation: waiting 0.8s ease-in-out infinite alternate;
 }
 
@@ -825,24 +824,19 @@ a.button.primary {
   }
 }
 
-/* The photo is dimmed and its text lights up. The letters stay dark, also on white paper. */
+/* The photo is dimmed and its text lights up in a greyish white. The letters stay dark, also on white paper. */
 .pick-marks {
   position: absolute;
   background: #0d0e1052;
   pointer-events: none;
 }
 
-.lens .pick-marks svg {
-  opacity: 0.9;
-  mix-blend-mode: overlay;
-}
-
-.lens .pick-marks svg.picked {
+.pick-marks svg.picked {
   opacity: 1;
   mix-blend-mode: multiply;
 }
 
-.lens svg.picked polygon {
+.pick-marks svg.picked polygon {
   fill: #a8c8ff;
   stroke: #a8c8ff;
 }
@@ -1029,7 +1023,7 @@ a.button.primary {
   }
 
   .drawer,
-  .lens .pick-marks svg.waiting {
+  .pick-marks svg.waiting {
     animation: none;
   }
 }
