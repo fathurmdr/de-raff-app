@@ -1,0 +1,128 @@
+import { LoaderCircle } from 'lucide-react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { createPage } from '../lib/pages'
+import { go } from '../lib/router'
+
+/** An object URL for a blob that is released when it is no longer shown. */
+export function useBlobUrl(blob: Blob | undefined): string | undefined {
+  const [url, setUrl] = useState<string>()
+  useEffect(() => {
+    if (!blob) return
+    const next = URL.createObjectURL(blob)
+    setUrl(next)
+    return () => URL.revokeObjectURL(next)
+  }, [blob])
+  return blob && url
+}
+
+export function BlobImage({ blob, alt, className }: { blob?: Blob; alt: string; className?: string }) {
+  const url = useBlobUrl(blob)
+  return url ? <img src={url} alt={alt} className={className} /> : null
+}
+
+export function Busy({ children }: { children: ReactNode }) {
+  return (
+    <div className="busy" role="status">
+      <LoaderCircle className="spin" aria-hidden />
+      {children}
+    </div>
+  )
+}
+
+/** A panel that slides up from the bottom. Closes on Escape or a tap outside. */
+export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const dialog = ref.current
+    if (dialog && !dialog.open) dialog.showModal()
+  }, [])
+  return (
+    <dialog
+      ref={ref}
+      className="sheet"
+      aria-label={title}
+      onClose={onClose}
+      onClick={(e) => e.target === ref.current && ref.current.close()}
+    >
+      <div className="sheet-body">
+        <h2>{title}</h2>
+        {children}
+      </div>
+    </dialog>
+  )
+}
+
+/**
+ * Adds photos picked from the gallery. One photo opens the editor so its corners can be
+ * checked. Several photos go straight into the document.
+ */
+export function useImport(docId?: string) {
+  const [progress, setProgress] = useState<string>()
+  const [error, setError] = useState<string>()
+
+  async function importFiles(files: File[], options: { replace?: boolean } = {}) {
+    if (!files.length) return
+    setError(undefined)
+    let target = docId
+    let lastPage: string | undefined
+    let failed = 0
+    for (const [i, file] of files.entries()) {
+      setProgress(files.length > 1 ? `Memproses foto ${i + 1} dari ${files.length}` : 'Memproses foto')
+      try {
+        const page = await createPage(file, target)
+        target = page.docId
+        lastPage = page.id
+      } catch (e) {
+        console.error(e)
+        failed++
+      }
+    }
+    setProgress(undefined)
+    if (failed) {
+      setError(
+        failed === files.length
+          ? 'Foto nggak bisa dibuka. Coba pakai JPG atau PNG.'
+          : `${failed} dari ${files.length} foto nggak bisa dibuka. Sisanya sudah masuk.`,
+      )
+      if (failed === files.length || docId) return
+    }
+    if (files.length === 1 && lastPage) go({ screen: 'edit', pageId: lastPage, step: 'crop' }, options)
+    else if (target && target !== docId) go({ screen: 'doc', docId: target }, options)
+    else if (target && options.replace) go({ screen: 'doc', docId: target }, options)
+  }
+
+  return { progress, error, setError, importFiles }
+}
+
+export function FileButton({
+  onFiles,
+  className,
+  children,
+  capture,
+  label,
+}: {
+  onFiles: (files: File[]) => void
+  className?: string
+  children: ReactNode
+  /** Opens the phone's own camera app instead of the gallery. */
+  capture?: boolean
+  label?: string
+}) {
+  return (
+    <label className={className}>
+      <input
+        type="file"
+        accept="image/*"
+        aria-label={label}
+        className="visually-hidden"
+        multiple={!capture}
+        capture={capture ? 'environment' : undefined}
+        onChange={(e) => {
+          onFiles([...(e.target.files ?? [])])
+          e.target.value = ''
+        }}
+      />
+      {children}
+    </label>
+  )
+}
