@@ -33,7 +33,7 @@ pakai preview deployment Vercel.
 | Folder | Isi |
 | --- | --- |
 | `src/imaging` | Deteksi tepi, lurusin, dan filter biasa. Jalan di Web Worker. |
-| `src/enhance` | Filter AI. Modelnya jalan di perangkat lewat ONNX Runtime Web. |
+| `src/enhance` | Filter AI dan Haluskan. Modelnya jalan di perangkat lewat ONNX Runtime Web. |
 | `src/qr` | Baca QR dan barcode, dan kenali isi QR. |
 | `src/ocr` | Baca teks dari foto. File bahasanya di-download pas pertama dipakai. |
 | `src/lib` | Penyimpanan (IndexedDB), bikin PDF, navigasi. |
@@ -52,7 +52,7 @@ awal menu itu. Bar-nya baru muncul kalau isinya lebih dari satu.
 1. Bikin folder di `src/enhance/models/` yang isinya file model dan sebuah `EnhanceModel`
    (lihat `src/enhance/model.ts`): daftar file, dan fungsi yang nerima gambar halaman lalu
    balikin gambar yang sudah bersih.
-2. Arahin `activeModel` di `src/enhance/active.ts` ke situ.
+2. Arahin tugasnya (`ai` buat filter AI, `smooth` buat Haluskan) di `src/enhance/active.ts` ke situ.
 
 Bagian app yang lain nggak perlu diubah. Model lama di HP pengguna kehapus sendiri.
 
@@ -60,11 +60,13 @@ Bagian app yang lain nggak perlu diubah. Model lama di HP pengguna kehapus sendi
 
 De Raff open source dengan lisensi [MIT](LICENSE).
 
-Model AI: [GCDRNet](https://github.com/ZZZHANG-jx/GCDRNet), lisensi MIT, lihat
-`src/enhance/models/gcdrnet/LICENSE.txt`.
+Model dan library yang dipakai:
 
-Pembaca teks: [Tesseract.js](https://github.com/naptha/tesseract.js) dan data bahasa
-[Tesseract](https://github.com/tesseract-ocr/tessdata), lisensi Apache 2.0.
-
-Pembaca QR: [zxing-wasm](https://github.com/Sec-ant/zxing-wasm), lisensi MIT, berisi
-[ZXing-C++](https://github.com/zxing-cpp/zxing-cpp), lisensi Apache 2.0.
+- Filter AI: [GCDRNet](https://github.com/ZZZHANG-jx/GCDRNet), lisensi MIT, lihat
+  `src/enhance/models/gcdrnet/LICENSE.txt`.
+- Haluskan: [SCUNet](https://github.com/cszn/SCUNet), lisensi Apache 2.0, lihat
+  `src/enhance/models/scunet/LICENSE.txt`. Perubahan dari versi aslinya ditulis di situ juga.
+- Pembaca teks: [Tesseract.js](https://github.com/naptha/tesseract.js) dan data bahasa
+  [Tesseract](https://github.com/tesseract-ocr/tessdata), lisensi Apache 2.0.
+- Pembaca QR dan barcode: [zxing-wasm](https://github.com/Sec-ant/zxing-wasm), lisensi MIT, berisi
+  [ZXing-C++](https://github.com/zxing-cpp/zxing-cpp), lisensi Apache 2.0.

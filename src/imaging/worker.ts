@@ -16,6 +16,8 @@ export interface RenderOptions {
   rotation: Rotation
   filter: Look
   adjust?: Adjust
+  /** The straightened page without grain, at rotation 0. Used instead of the photo when given. */
+  smoothed?: Blob
   /** The page as cleaned by the AI model. Needed for the 'ai' look. */
   enhanced?: Blob
   maxSide: number
@@ -75,8 +77,10 @@ function detect(small: Raster): Quad | null {
 
 async function render(o: RenderOptions): Promise<Rendered> {
   const raster = await load(o.key, o.photo)
-  const flatKey = JSON.stringify([o.key, o.corners, o.rotation, o.maxSide])
-  if (flattened?.key !== flatKey) {
+  const flatKey = JSON.stringify([o.key, o.corners, o.rotation, o.maxSide, !!o.smoothed])
+  if (flattened?.key !== flatKey && o.smoothed) {
+    flattened = { key: flatKey, raster: await decodeRotated(o.smoothed, o.rotation, o.maxSide) }
+  } else if (flattened?.key !== flatKey) {
     const quad = rotateQuad(scaleQuad(o.corners, raster.width, raster.height), o.rotation)
     flattened = { key: flatKey, raster: warp(raster, quad, o.maxSide) }
   }
@@ -91,6 +95,18 @@ async function render(o: RenderOptions): Promise<Rendered> {
   const result = applyAdjust(plain, filtered.raster, adjust, gray)
   const blob = await toCanvas(result).convertToBlob({ type: 'image/jpeg', quality: o.quality ?? 0.85 })
   return { blob, width: result.width, height: result.height }
+}
+
+async function decodeRotated(image: Blob, rotation: Rotation, maxSide: number): Promise<Raster> {
+  const bitmap = await createImageBitmap(image)
+  const sideways = rotation % 180 !== 0
+  const canvas = new OffscreenCanvas(sideways ? bitmap.height : bitmap.width, sideways ? bitmap.width : bitmap.height)
+  const ctx = canvas.getContext('2d')!
+  ctx.translate(canvas.width / 2, canvas.height / 2)
+  ctx.rotate((rotation * Math.PI) / 180)
+  ctx.drawImage(bitmap, -bitmap.width / 2, -bitmap.height / 2)
+  bitmap.close()
+  return read(canvas, maxSide)
 }
 
 /** Decodes an image at exactly the size of another one, so the two can be mixed. */

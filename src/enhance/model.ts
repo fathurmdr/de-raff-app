@@ -8,10 +8,12 @@ export interface ModelFile {
 }
 
 /**
- * What a model has to provide to power the AI filter. To swap the model, write another
- * one of these and point `activeModel` in ./active.ts to it. Nothing else changes.
+ * What a model has to provide. To swap a model, write another one of these and point its
+ * job in ./active.ts to it. Nothing else changes.
  */
 export interface EnhanceModel {
+  /** Where its files are kept, when that is not together with those of the AI filter. */
+  cache?: string
   files: ModelFile[]
   /** Gets the contents of `files`, in order. Runs in a worker, and only once. */
   load: (files: ArrayBuffer[]) => Promise<Enhance>

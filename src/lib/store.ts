@@ -26,6 +26,8 @@ export interface Page {
   adjust?: Adjust
   /** The AI result before adjustments, so they can be changed without running the model again. */
   enhanced?: Blob
+  /** The straightened page without grain, at rotation 0. Only on pages where that is switched on. */
+  smoothed?: Blob
   /** The finished page, as JPEG. */
   result: Blob
   thumb: Blob
