@@ -13,7 +13,7 @@ const HANDLE = 30
 
 const points = (quad: Quad) => quad.map((p) => `${p.x * 1000},${p.y * 1000}`).join(' ')
 
-export function Marks({ quads, className }: { quads: Quad[]; className?: string }) {
+function Marks({ quads, className }: { quads: Quad[]; className?: string }) {
   return (
     <svg className={className} viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden>
       {quads.map((quad, i) => (

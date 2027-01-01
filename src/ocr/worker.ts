@@ -29,12 +29,10 @@ async function handle(id: number, question: Question) {
   const image = question.image as Raster
   const quads = await engine.find(image, question.maxSide)
   send(id, { type: 'found', quads: quads.map((q) => toFractions(q, image)) })
-  if (question.type === 'read') {
-    for (const [index, quad] of quads.entries()) {
-      const { words, score } = await engine.read(image, quad)
-      const sure = score < MIN_SCORE ? [] : words
-      send(id, { type: 'words', index, words: sure.map((w) => ({ ...w, quad: toFractions(w.quad, image) })) })
-    }
+  for (const [index, quad] of quads.entries()) {
+    const { words, score } = await engine.read(image, quad)
+    const sure = score < MIN_SCORE ? [] : words
+    send(id, { type: 'words', index, words: sure.map((w) => ({ ...w, quad: toFractions(w.quad, image) })) })
   }
   send(id, { type: 'done' })
 }
