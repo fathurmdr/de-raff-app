@@ -149,6 +149,10 @@ label:has(input:focus-visible) {
   padding: calc(20px + var(--safe-top)) 16px 12px;
 }
 
+.home-head .icon-button {
+  margin: -6px -8px -6px auto;
+}
+
 .top {
   display: flex;
   align-items: center;

@@ -1,8 +1,8 @@
-import { Camera, Images, ScanLine } from 'lucide-react'
+import { Camera, Images, ScanLine, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { go } from '../lib/router'
-import { listDocs } from '../lib/store'
-import { BlobImage, Busy, FileButton, useImport } from './common'
+import { deleteAllDocs, listDocs } from '../lib/store'
+import { BlobImage, Busy, FileButton, Sheet, useImport } from './common'
 
 type Item = Awaited<ReturnType<typeof listDocs>>[number]
 
@@ -11,6 +11,8 @@ const dateFormat = new Intl.DateTimeFormat('id', { day: 'numeric', month: 'short
 export function HomeScreen() {
   const [items, setItems] = useState<Item[]>()
   const [loadError, setLoadError] = useState(false)
+  const [confirming, setConfirming] = useState(false)
+  const [deleteError, setDeleteError] = useState(false)
   const { progress, error, importFiles } = useImport()
 
   useEffect(() => {
@@ -20,11 +22,34 @@ export function HomeScreen() {
     })
   }, [])
 
+  async function deleteAll() {
+    try {
+      await deleteAllDocs()
+      setItems([])
+      setConfirming(false)
+    } catch (e) {
+      console.error(e)
+      setDeleteError(true)
+    }
+  }
+
   return (
     <div className="screen">
       <header className="home-head">
         <img src="/icon.svg" alt="" width="36" height="36" />
         <h1>De Raff</h1>
+        {items && items.length > 0 && (
+          <button
+            className="icon-button"
+            aria-label="Hapus semua dokumen"
+            onClick={() => {
+              setDeleteError(false)
+              setConfirming(true)
+            }}
+          >
+            <Trash2 />
+          </button>
+        )}
       </header>
 
       <main className="content">
@@ -71,6 +96,22 @@ export function HomeScreen() {
           <Camera aria-hidden /> Scan
         </button>
       </footer>
+      {confirming && (
+        <Sheet title="Hapus semua dokumen?" onClose={() => setConfirming(false)}>
+          <p>
+            {items?.length} dokumen dan semua foto aslinya bakal hilang dari perangkat ini, dan nggak bisa dibalikin.
+          </p>
+          {deleteError && <p role="alert">Gagal dihapus. Coba lagi.</p>}
+          <div className="sheet-actions">
+            <form method="dialog">
+              <button className="button">Batal</button>
+            </form>
+            <button className="button danger" onClick={() => void deleteAll()}>
+              Hapus semua
+            </button>
+          </div>
+        </Sheet>
+      )}
       {progress && <Busy>{progress}</Busy>}
     </div>
   )
