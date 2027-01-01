@@ -514,6 +514,89 @@ label:has(input:focus-visible) {
   text-align: left;
 }
 
+.doc-item {
+  position: relative;
+}
+
+.doc-item .doc-row {
+  height: 100%;
+  padding-right: 56px;
+}
+
+.doc-more {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  translate: 0 -50%;
+  color: var(--soft);
+}
+
+.menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 6px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 6px 28px #0004;
+}
+
+.menu button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 160px;
+  min-height: 48px;
+  padding: 0 14px;
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.undo {
+  position: fixed;
+  left: 50%;
+  bottom: calc(88px + var(--safe-bottom));
+  z-index: 5;
+  translate: -50%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: min(480px, calc(100% - 20px));
+  padding: 6px 6px 6px 16px;
+  border-radius: 20px;
+  background: var(--ink);
+  color: var(--bg);
+  box-shadow: 0 6px 24px #0005;
+  animation: undo-in 0.2s ease-out;
+}
+
+.undo span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.undo .pill {
+  flex: none;
+  margin: 0;
+  background: none;
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@keyframes undo-in {
+  from {
+    translate: -50% 40%;
+    opacity: 0;
+  }
+}
+
 .doc-cover {
   flex: none;
   width: 60px;
@@ -1426,7 +1509,7 @@ a.button.primary {
   background: #0d0e1099;
 }
 
-@keyframes rise {
+@keyframes undo-in {
   from {
     translate: 0 40%;
     opacity: 0;
@@ -1503,7 +1586,8 @@ a.button.primary {
 
 @media (prefers-reduced-motion: reduce) {
   .sheet[open],
-  .update {
+  .update,
+  .undo {
     animation: none;
   }
 }

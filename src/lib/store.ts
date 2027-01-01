@@ -12,7 +12,12 @@ export interface Doc {
   updatedAt: number
   /** Page order. */
   pageIds: string[]
+  /** Set between tapping Hapus and the end of the time to undo it. Such a document is not listed. */
+  deletedAt?: number
 }
+
+/** How long a deleted document can be brought back. */
+export const UNDO_MS = 6000
 
 export interface Page {
   id: string
@@ -51,7 +56,12 @@ const db = () =>
 
 export async function listDocs(): Promise<{ doc: Doc; cover?: Blob }[]> {
   const d = await db()
-  const docs = (await d.getAll('docs')).sort((a, b) => b.updatedAt - a.updatedAt)
+  const all = await d.getAll('docs')
+  // Left over when the app was closed before the time to undo was up. The margin is for
+  // another tab where that time is still running.
+  const expired = all.filter((doc) => doc.deletedAt && doc.deletedAt < Date.now() - 2 * UNDO_MS)
+  await Promise.all(expired.map((doc) => deleteDoc(doc.id)))
+  const docs = all.filter((doc) => !doc.deletedAt).sort((a, b) => b.updatedAt - a.updatedAt)
   return Promise.all(
     docs.map(async (doc) => ({ doc, cover: (await d.get('pages', doc.pageIds[0]))?.thumb })),
   )
@@ -104,6 +114,14 @@ export async function updateDoc(id: string, change: Partial<Pick<Doc, 'name' | '
   const tx = (await db()).transaction('docs', 'readwrite')
   const doc = await tx.store.get(id)
   if (doc) await tx.store.put({ ...doc, ...change, updatedAt: Date.now() })
+  await tx.done
+}
+
+/** Hides a document, or brings it back. Call `deleteDoc` once it can no longer be undone. */
+export async function markDeleted(id: string, deleted: boolean) {
+  const tx = (await db()).transaction('docs', 'readwrite')
+  const doc = await tx.store.get(id)
+  if (doc) await tx.store.put({ ...doc, deletedAt: deleted ? Date.now() : undefined })
   await tx.done
 }
 

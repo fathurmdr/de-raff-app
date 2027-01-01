@@ -1,7 +1,8 @@
 import { Images, QrCode, ScanLine, ScanText, Trash2 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { go } from '../lib/router'
 import { deleteAllDocs, listDocs } from '../lib/store'
+import { DocMenu, UndoDelete, useDelete } from './DeleteDoc'
 import { BlobImage, Busy, FileButton, Sheet, useImport } from './common'
 import { TabBar } from './TabBar'
 import { VersionInfo } from './VersionInfo'
@@ -17,16 +18,21 @@ export function HomeScreen() {
   const [deleteError, setDeleteError] = useState(false)
   const { progress, error, importFiles } = useImport()
 
-  useEffect(() => {
-    listDocs().then(setItems, (e) => {
-      console.error(e)
-      setLoadError(true)
-    })
-  }, [])
+  const load = useCallback(
+    () =>
+      listDocs().then(setItems, (e) => {
+        console.error(e)
+        setLoadError(true)
+      }),
+    [],
+  )
+  useEffect(() => void load(), [load])
+  const deletion = useDelete(load)
 
   async function deleteAll() {
     try {
       await deleteAllDocs()
+      deletion.forget()
       setItems([])
       setConfirming(false)
     } catch (e) {
@@ -93,7 +99,7 @@ export function HomeScreen() {
         {items && items.length > 0 && (
           <ul className="doc-list">
             {items.map(({ doc, cover }) => (
-              <li key={doc.id}>
+              <li key={doc.id} className="doc-item">
                 <button className="doc-row" onClick={() => go({ screen: 'doc', docId: doc.id })}>
                   <span className="doc-cover">
                     <BlobImage blob={cover} alt="" />
@@ -105,6 +111,7 @@ export function HomeScreen() {
                     </span>
                   </span>
                 </button>
+                <DocMenu name={doc.name} onDelete={() => void deletion.remove(doc)} />
               </li>
             ))}
           </ul>
@@ -129,6 +136,7 @@ export function HomeScreen() {
           </div>
         </Sheet>
       )}
+      <UndoDelete deletion={deletion} />
       {progress && <Busy>{progress}</Busy>}
     </div>
   )
