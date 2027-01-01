@@ -4,6 +4,7 @@ import { go } from '../lib/router'
 import { deleteAllDocs, listDocs } from '../lib/store'
 import { BlobImage, Busy, FileButton, Sheet, useImport } from './common'
 import { TabBar } from './TabBar'
+import { VersionInfo } from './VersionInfo'
 
 type Item = Awaited<ReturnType<typeof listDocs>>[number]
 
@@ -108,6 +109,7 @@ export function HomeScreen() {
             ))}
           </ul>
         )}
+        <VersionInfo />
       </main>
 
       <TabBar />

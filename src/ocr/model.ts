@@ -8,9 +8,15 @@ export interface OcrModel {
   load: (files: ArrayBuffer[]) => Promise<OcrEngine>
 }
 
+export interface Word {
+  text: string
+  /** Corners in reading direction, starting at the top left of the word. */
+  quad: Quad
+}
+
 export interface OcrEngine {
   /** Where the lines of text are, in pixels. A larger `maxSide` finds smaller text, slower. */
   find: (image: Raster, maxSide: number) => Promise<Quad[]>
-  /** The text in one of those lines. `score` says how sure it is, 0..1. */
-  read: (image: Raster, line: Quad) => Promise<{ text: string; score: number }>
+  /** The words in one of those lines, in order. `score` says how sure it is, 0..1. */
+  read: (image: Raster, line: Quad) => Promise<{ words: Word[]; score: number }>
 }

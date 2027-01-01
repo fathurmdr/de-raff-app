@@ -467,6 +467,17 @@ label:has(input:focus-visible) {
   font-size: 0.8125rem;
 }
 
+.version {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 12px;
+  margin-top: 32px;
+  color: var(--soft);
+  font-size: 0.8125rem;
+}
+
 .tab svg {
   width: 24px;
   height: 24px;
@@ -475,6 +486,15 @@ label:has(input:focus-visible) {
 .tab[aria-current] {
   color: var(--ink);
   font-weight: 600;
+}
+
+.version .pill {
+  margin: 0;
+}
+
+.version [role='status'] {
+  flex-basis: 100%;
+  text-align: center;
 }
 
 .doc-list {
@@ -802,20 +822,26 @@ a.button.primary {
   background: var(--bg);
 }
 
-.lens-picture {
+.pick-area {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: text;
+}
+
+.pick-picture {
   position: relative;
   width: min(100%, var(--frame) * var(--ratio));
 }
 
-.lens-picture canvas {
+.pick-picture canvas {
   display: block;
   width: 100%;
   height: 100%;
-}
-
-.lens-picture svg {
-  touch-action: none;
-  cursor: pointer;
 }
 
 .lens polygon.waiting {
@@ -823,9 +849,25 @@ a.button.primary {
   animation: waiting 0.8s ease-in-out infinite alternate;
 }
 
+.lens polygon.word {
+  stroke: none;
+}
+
 .lens polygon.off {
-  fill: transparent;
-  stroke-opacity: 0.45;
+  fill: #ffd60a1f;
+  stroke: none;
+}
+
+/* Like a marker pen: the letters stay readable through it. */
+.lens polygon.picked {
+  fill: var(--marker);
+  stroke: var(--marker);
+  stroke-width: 1;
+  mix-blend-mode: multiply;
+}
+
+.lens svg:has(.picked) {
+  mix-blend-mode: multiply;
 }
 
 @keyframes waiting {
@@ -844,14 +886,31 @@ a.button.primary {
   width: 100%;
   max-width: 640px;
   margin: 0 auto;
-  padding: 16px 16px calc(12px + var(--safe-bottom));
+  padding: 8px 16px calc(12px + var(--safe-bottom));
   border-radius: 20px 20px 0 0;
   background: var(--surface);
   animation: rise 0.22s ease-out;
 }
 
-.lens-panel > p {
+.lens-panel > p,
+.lens-status {
   font-size: 0.9375rem;
+}
+
+.lens-panel > p {
+  margin-top: 8px;
+}
+
+.lens-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+}
+
+.lens-status .pill {
+  margin: 0;
+  background: var(--bg);
 }
 
 .lens-panel textarea {

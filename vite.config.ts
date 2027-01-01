@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import react from '@vitejs/plugin-react'
 import { defaultClientConditions, defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { version } from './version.ts'
 
 // Preview with the same headers as production, so a CSP mistake shows up locally.
 const vercel = JSON.parse(readFileSync(new URL('./vercel.json', import.meta.url), 'utf8')) as {
@@ -45,4 +46,5 @@ export default defineConfig({
   server: { headers },
   worker: { format: 'es' },
   preview: { headers },
+  define: { __VERSION__: JSON.stringify(version()) },
 })
