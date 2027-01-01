@@ -12,7 +12,13 @@ Yang sudah ada, semuanya dari kamera atau galeri:
 - **Ambil teks (OCR).** Arahin kamera ke teks, tekan, lalu pilih dan salin langsung di fotonya. Buat tulisan
   huruf Latin, termasuk bahasa Indonesia dan Inggris.
 
-Bisa di-install ke layar utama HP (PWA) dan jalan offline. PDF tools dan convert menyusul.
+Tab Dokumen:
+
+- **PDF.** Gabung, pisah, atur halaman, kompres sampai ukuran tertentu, tanda tangan, watermark, dan
+  password (AES-256). Hasilnya bisa dilihat dulu sebelum disimpan.
+- **Gambar.** Kompres sampai ukuran tertentu, ubah format (JPG, PNG, WebP), dan gambar ke PDF.
+
+Bisa di-install ke layar utama HP (PWA) dan jalan offline. Convert Word dan Excel menyusul.
 
 ## Jalanin
 
@@ -40,6 +46,7 @@ fitur baru, angka belakang buat perbaikan.
 | --- | --- |
 | `src/imaging` | Deteksi tepi, lurusin, dan filter biasa. Jalan di Web Worker. |
 | `src/enhance` | Filter AI dan Haluskan. Modelnya jalan di perangkat lewat ONNX Runtime Web. |
+| `src/pdf` | Mesin PDF tools, kompres, dan ubah format gambar. qpdf buat susun halaman dan password, PDF.js buat nampilin. |
 | `src/qr` | Baca QR dan barcode, dan kenali isi QR. |
 | `src/ocr` | Cari dan baca teks di gambar, lewat ONNX Runtime Web. Modelnya di-download pas pertama dipakai. |
 | `src/lib` | Penyimpanan (IndexedDB), bikin PDF, navigasi. |
@@ -47,6 +54,14 @@ fitur baru, angka belakang buat perbaikan.
 
 `vercel.json` ngatur header keamanan. CSP-nya ngeblok koneksi ke situs lain, jadi janji
 "nggak ada yang di-upload" dijaga sama browser juga.
+
+## Mode Aman
+
+Tanda tangan dan watermark secara default dilebur ke halaman jadi satu gambar 200 dpi, jadi
+nggak ada objek terpisah yang bisa dihapus atau disalin. Tanda tangan juga dilewati tulisan
+kecil soal dokumennya dipakai buat apa. Ini bikin susah, bukan mustahil: apa pun yang
+kelihatan di layar masih bisa di-screenshot atau diedit, jadi jangan diklaim "nggak bisa
+dihapus". Teks di halaman yang dilebur nggak bisa disalin lagi.
 
 ## Nambah menu utama
 
@@ -76,3 +91,8 @@ Model dan library yang dipakai:
   Apache 2.0, lihat `src/ocr/models/ppocrv6-tiny/LICENSE.txt`.
 - Pembaca QR dan barcode: [zxing-wasm](https://github.com/Sec-ant/zxing-wasm), lisensi MIT, berisi
   [ZXing-C++](https://github.com/zxing-cpp/zxing-cpp), lisensi Apache 2.0.
+- PDF: [qpdf](https://github.com/qpdf/qpdf) (Apache 2.0) lewat
+  [@neslinesli93/qpdf-wasm](https://github.com/neslinesli93/qpdf-wasm) (ISC),
+  [PDF.js](https://github.com/mozilla/pdf.js) (Apache 2.0),
+  [pdf-lib](https://github.com/Hopding/pdf-lib) (MIT), dan
+  [fflate](https://github.com/101arrowz/fflate) (MIT).

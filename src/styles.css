@@ -467,6 +467,16 @@ label:has(input:focus-visible) {
   font-size: 0.8125rem;
 }
 
+.tab svg {
+  width: 24px;
+  height: 24px;
+}
+
+.tab[aria-current] {
+  color: var(--ink);
+  font-weight: 600;
+}
+
 .version {
   position: relative;
   display: flex;
@@ -478,16 +488,6 @@ label:has(input:focus-visible) {
   color: var(--soft);
   font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
-}
-
-.tab svg {
-  width: 24px;
-  height: 24px;
-}
-
-.tab[aria-current] {
-  color: var(--ink);
-  font-weight: 600;
 }
 
 .version [data-busy='true'] svg {
@@ -1150,6 +1150,29 @@ a.button.primary {
 
 .drawer.open .drawer-body {
   height: 46dvh;
+}
+
+/* As tall as what is in it. Browsers that can't animate that jump to the new height. */
+.drawer.fit .drawer-body {
+  interpolate-size: allow-keywords;
+  gap: 14px;
+  max-height: 56dvh;
+  overflow-y: auto;
+  touch-action: pan-y;
+}
+
+.drawer.fit.open .drawer-body {
+  height: auto;
+}
+
+.drawer.fit .drawer-body > * {
+  flex: none;
+}
+
+.drawer.fit input {
+  background: var(--bg);
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 .drawer textarea {

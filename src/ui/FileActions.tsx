@@ -7,6 +7,11 @@ export const isApplePhone =
   /iPhone|iPad|iPod/.test(navigator.userAgent) ||
   (navigator.userAgent.includes('Macintosh') && navigator.maxTouchPoints > 1)
 
+/** Where a saved image ends up. A website can't write to the photo gallery by itself. */
+export const SAVED_WHERE = isApplePhone
+  ? 'Biar masuk ke app Foto: tap Bagikan, terus pilih Simpan Gambar.'
+  : 'Masuk ke folder Download. Di Android biasanya langsung kelihatan di Galeri, album Download.'
+
 /** Save and share buttons for a finished file. Without a file yet, saving is disabled. */
 export function FileActions({ file, label }: { file?: File; label: string }) {
   const [failed, setFailed] = useState(false)
