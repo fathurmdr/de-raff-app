@@ -376,6 +376,26 @@ label:has(input:focus-visible) {
 }
 
 /* Home */
+.version {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 12px;
+  margin-top: 32px;
+  color: var(--soft);
+  font-size: 0.8125rem;
+}
+
+.version .pill {
+  margin: 0;
+}
+
+.version [role='status'] {
+  flex-basis: 100%;
+  text-align: center;
+}
+
 .doc-list {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
