@@ -3,8 +3,11 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { back } from '../lib/router'
 import { FileButton } from './common'
 
-/** The back camera, open for as long as the screen is shown. */
-export function useCamera(ideal: { width: number; height: number }) {
+/**
+ * The back camera, open for as long as the screen is shown. While `paused` the torch is off.
+ * It comes back on afterwards if it was on before.
+ */
+export function useCamera(ideal: { width: number; height: number }, paused = false) {
   const videoRef = useRef<HTMLVideoElement>(null)
   const [track, setTrack] = useState<MediaStreamTrack>()
   const [size, setSize] = useState<{ width: number; height: number }>()
@@ -51,17 +54,20 @@ export function useCamera(ideal: { width: number; height: number }) {
   }, [width, height])
 
   const canTorch = Boolean((track?.getCapabilities?.() as { torch?: boolean } | undefined)?.torch)
-  async function toggleTorch() {
-    const next = !torch
-    try {
-      await track?.applyConstraints({ advanced: [{ torch: next } as MediaTrackConstraintSet] })
-      setTorch(next)
-    } catch (e) {
+  const lit = torch && !paused
+  const wasLit = useRef(false)
+  useEffect(() => {
+    if (!track || lit === wasLit.current) return
+    wasLit.current = lit
+    track.applyConstraints({ advanced: [{ torch: lit } as MediaTrackConstraintSet] }).catch((e) => {
       console.error(e)
-    }
-  }
+      wasLit.current = false
+      setTorch(false)
+    })
+  }, [track, lit])
+  const toggleTorch = () => setTorch(!torch)
 
-  return { videoRef, size, setSize, blocked, torch, canTorch, toggleTorch }
+  return { videoRef, size, setSize, blocked, torch, canTorch: canTorch && !paused, toggleTorch }
 }
 
 type CameraState = ReturnType<typeof useCamera>
@@ -113,7 +119,7 @@ export function CameraTop({ camera }: { camera: CameraState }) {
           className="icon-button"
           aria-label="Lampu kilat"
           aria-pressed={camera.torch}
-          onClick={() => void camera.toggleTorch()}
+          onClick={camera.toggleTorch}
         >
           {camera.torch ? <Zap /> : <ZapOff />}
         </button>
