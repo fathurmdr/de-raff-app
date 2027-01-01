@@ -15,6 +15,8 @@ export interface RenderOptions {
   rotation: Rotation
   filter: FilterId
   maxSide: number
+  /** JPEG quality, 0..1. */
+  quality?: number
 }
 
 export type Request =
@@ -71,8 +73,8 @@ async function render(o: RenderOptions): Promise<Rendered> {
     const quad = rotateQuad(scaleQuad(o.corners, raster.width, raster.height), o.rotation)
     flattened = { key: flatKey, raster: warp(raster, quad, o.maxSide) }
   }
-  const result = await filters[o.filter](flattened.raster)
-  const blob = await toCanvas(result).convertToBlob({ type: 'image/jpeg', quality: 0.85 })
+  const result = filters[o.filter](flattened.raster)
+  const blob = await toCanvas(result).convertToBlob({ type: 'image/jpeg', quality: o.quality ?? 0.85 })
   return { blob, width: result.width, height: result.height }
 }
 

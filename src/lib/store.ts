@@ -4,6 +4,9 @@ import type { Quad, Rotation } from '../imaging/types'
 
 /** Everything lives in IndexedDB on the device. Nothing is ever uploaded. */
 
+/** How a page is cleaned up: one of the plain filters, or the AI model. */
+export type Look = FilterId | 'ai'
+
 export interface Doc {
   id: string
   name: string
@@ -20,7 +23,7 @@ export interface Page {
   photo: Blob
   corners: Quad
   rotation: Rotation
-  filter: FilterId
+  filter: Look
   /** The finished page, as JPEG. */
   result: Blob
   thumb: Blob

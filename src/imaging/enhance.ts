@@ -1,16 +1,12 @@
 import { createRaster, type Raster } from './types'
 
 /**
- * Filters for a straightened page. All of them are plain image processing.
- *
- * To add a model later, add an id here and an entry in `filters`. An entry may be
- * async, and it runs inside the worker, so it can load and run a model there.
+ * Filters for a straightened page, done with plain image processing.
+ * The AI filter is separate, see src/enhance.
  */
 export type FilterId = 'original' | 'auto' | 'gray' | 'bw'
 
-export const FILTER_IDS: FilterId[] = ['auto', 'gray', 'bw', 'original']
-
-export const filters: Record<FilterId, (img: Raster) => Raster | Promise<Raster>> = {
+export const filters: Record<FilterId, (img: Raster) => Raster> = {
   original: (img) => img,
   auto: (img) => clean(img, 'color'),
   gray: (img) => clean(img, 'gray'),

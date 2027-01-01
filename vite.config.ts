@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { defaultClientConditions, defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
 // Preview with the same headers as production, so a CSP mistake shows up locally.
@@ -17,7 +17,7 @@ export default defineConfig({
       registerType: 'prompt',
       injectRegister: 'script-defer',
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
-      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff2}'] },
+      workbox: { globPatterns: ['**/*.{js,mjs,css,html,svg,png,woff2}'] },
       manifest: {
         id: '/',
         name: 'De Raff',
@@ -36,6 +36,9 @@ export default defineConfig({
       },
     }),
   ],
+  // Takes the variant of ONNX Runtime that loads its .wasm from our own file list.
+  resolve: { conditions: ['onnxruntime-web-use-extern-wasm', ...defaultClientConditions] },
+  server: { headers },
   worker: { format: 'es' },
   preview: { headers },
 })

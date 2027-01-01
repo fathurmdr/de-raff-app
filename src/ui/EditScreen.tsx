@@ -1,16 +1,18 @@
-import { ArrowLeft, Check, Crop, Maximize, RotateCw, ScanLine } from 'lucide-react'
+import { ArrowLeft, Check, Crop, Maximize, RotateCw, ScanLine, Sparkles } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { Cancelled, cancelEnhance, downloadSize, isDownloaded, release } from '../enhance'
 import { detectPhoto, render } from '../imaging/client'
-import { FILTER_IDS, type FilterId } from '../imaging/enhance'
 import { FULL_QUAD, type Rotation } from '../imaging/types'
-import { renderPage, type Edit } from '../lib/pages'
+import { enhancePage, rememberEnhanced, renderPage, type Edit } from '../lib/pages'
 import { back, go } from '../lib/router'
-import { getPage, updatePage, type Page } from '../lib/store'
-import { BlobImage, Busy, useBlobUrl } from './common'
+import { getPage, updatePage, type Look, type Page } from '../lib/store'
+import { BlobImage, Busy, Sheet, useBlobUrl } from './common'
 import { CropStage } from './CropStage'
 
-const FILTER_NAMES: Record<FilterId, string> = {
+const LOOKS: Look[] = ['auto', 'ai', 'gray', 'bw', 'original']
+const LOOK_NAMES: Record<Look, string> = {
   auto: 'Bersih',
+  ai: 'AI',
   gray: 'Abu-abu',
   bw: 'Hitam putih',
   original: 'Asli',
@@ -25,7 +27,9 @@ export function EditScreen({ pageId, step }: { pageId: string; step: 'crop' | 'f
     getPage(pageId).then(
       (p) => {
         setPage(p ?? null)
-        if (p) setEdit({ corners: p.corners, rotation: p.rotation, filter: p.filter })
+        if (!p) return
+        rememberEnhanced(p)
+        setEdit({ corners: p.corners, rotation: p.rotation, filter: p.filter })
       },
       (e) => {
         console.error(e)
@@ -106,39 +110,70 @@ function CropStep({ page, edit, setEdit }: StepProps) {
 }
 
 function FilterStep({ page, edit, setEdit }: StepProps) {
-  const [previews, setPreviews] = useState<Partial<Record<FilterId, Blob>>>({})
+  const [previews, setPreviews] = useState<Partial<Record<Look, Blob>>>({})
   const [shown, setShown] = useState<Blob>()
   const [original, setOriginal] = useState<Blob>()
   const [comparing, setComparing] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string>()
+  const [askDownload, setAskDownload] = useState(false)
+  /** Set while the AI model works. `download` is the progress of fetching it, 0..1. */
+  const [thinking, setThinking] = useState<{ download?: number }>()
   const latest = useRef(0)
   const { corners, rotation, filter } = edit
 
   useEffect(() => {
     const run = ++latest.current
-    const show = (id: FilterId) =>
+    const show = (id: Exclude<Look, 'ai'>) =>
       render({ key: page.id, photo: page.photo, corners, rotation, filter: id, maxSide: PREVIEW_SIDE })
+    const isLatest = () => run === latest.current
     const load = async () => {
+      setError(undefined)
+      if (filter === 'ai') {
+        const plain = await show('original')
+        if (!isLatest()) return
+        setOriginal(plain.blob)
+        setShown(plain.blob)
+        setThinking({})
+        const result = await enhancePage(page.id, page.photo, { corners, rotation }, (download) => {
+          if (isLatest()) setThinking(download < 1 ? { download } : {})
+        })
+        if (!isLatest()) return
+        setThinking(undefined)
+        setShown(result)
+        setPreviews((p) => ({ ...p, ai: result }))
+        return
+      }
       const result = await show(filter)
-      if (run !== latest.current) return
+      if (!isLatest()) return
       setShown(result.blob)
       const plain = filter === 'original' ? result : await show('original')
-      if (run === latest.current) setOriginal(plain.blob)
+      if (isLatest()) setOriginal(plain.blob)
     }
     load().catch((e) => {
+      if (e instanceof Cancelled || !isLatest()) return
       console.error(e)
-      if (run === latest.current) setError('Pratinjau gagal dibuat. Coba lagi.')
+      setThinking(undefined)
+      if (filter !== 'ai') return setError('Pratinjau gagal dibuat. Coba lagi.')
+      setError('AI gagal jalan di perangkat ini. Balik ke filter Bersih.')
+      setFilter('auto')
     })
     return () => {
       latest.current++
+      cancelEnhance()
+      setThinking(undefined)
     }
   }, [page, corners, rotation, filter])
+
+  // The model takes a lot of memory, so let go of it when leaving the editor.
+  useEffect(() => release, [])
 
   useEffect(() => {
     let stopped = false
     const load = async () => {
-      for (const id of FILTER_IDS) {
+      setPreviews({})
+      for (const id of LOOKS) {
+        if (id === 'ai') continue
         const r = await render({ key: page.id, photo: page.photo, corners, rotation, filter: id, maxSide: 360 })
         if (stopped) return
         setPreviews((p) => ({ ...p, [id]: r.blob }))
@@ -149,6 +184,13 @@ function FilterStep({ page, edit, setEdit }: StepProps) {
       stopped = true
     }
   }, [page, corners, rotation])
+
+  const setFilter = (next: Look) => setEdit({ ...edit, filter: next })
+
+  async function choose(next: Look) {
+    if (next === 'ai' && !(await isDownloaded())) setAskDownload(true)
+    else setFilter(next)
+  }
 
   async function save() {
     setSaving(true)
@@ -188,20 +230,35 @@ function FilterStep({ page, edit, setEdit }: StepProps) {
       </header>
       <main className="preview">
         <BlobImage blob={comparing && original ? original : shown} alt={comparing ? 'Hasil tanpa filter' : 'Hasil scan'} />
+        {thinking && (
+          <div className="thinking" role="status">
+            {thinking.download === undefined ? (
+              'AI lagi bersihin halaman'
+            ) : (
+              <>
+                Download model AI {Math.round(thinking.download * 100)}%
+                <progress value={thinking.download} aria-label="Download model AI" />
+              </>
+            )}
+            <button className="pill" onClick={() => setFilter('auto')}>
+              Batal
+            </button>
+          </div>
+        )}
       </main>
       <div className="filters" role="radiogroup" aria-label="Filter">
-        {FILTER_IDS.map((id) => (
+        {LOOKS.map((id) => (
           <button
             key={id}
             role="radio"
             aria-checked={filter === id}
             className="filter"
-            onClick={() => setEdit({ ...edit, filter: id })}
+            onClick={() => void choose(id)}
           >
             <span className="filter-thumb">
-              <BlobImage blob={previews[id]} alt="" />
+              {id === 'ai' && !previews.ai ? <Sparkles aria-hidden /> : <BlobImage blob={previews[id]} alt="" />}
             </span>
-            {FILTER_NAMES[id]}
+            {LOOK_NAMES[id]}
           </button>
         ))}
       </div>
@@ -218,10 +275,36 @@ function FilterStep({ page, edit, setEdit }: StepProps) {
         >
           <RotateCw aria-hidden /> Putar
         </button>
-        <button className="button primary grow" disabled={saving} onClick={() => void save()}>
+        <button className="button primary grow" disabled={saving || thinking !== undefined} onClick={() => void save()}>
           <Check aria-hidden /> Simpan
         </button>
       </footer>
+      {askDownload && (
+        <Sheet title="Download model AI?" onClose={() => setAskDownload(false)}>
+          <p>
+            Ukurannya {Math.round(downloadSize / 1_000_000)} MB dan cukup sekali. Habis itu AI-nya jalan di perangkat
+            ini, tanpa internet.
+          </p>
+          <p className="quiet">
+            Cocok buat foto yang banyak bayangan atau pantulan. Warna dan garis tipis bisa sedikit berubah, jadi
+            bandingin dulu sama aslinya.
+          </p>
+          <div className="sheet-actions">
+            <form method="dialog">
+              <button className="button">Nanti aja</button>
+            </form>
+            <button
+              className="button primary"
+              onClick={() => {
+                setAskDownload(false)
+                setFilter('ai')
+              }}
+            >
+              Download
+            </button>
+          </div>
+        </Sheet>
+      )}
       {saving && <Busy>Menyimpan halaman</Busy>}
     </div>
   )

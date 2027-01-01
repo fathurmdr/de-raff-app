@@ -1,0 +1,21 @@
+import type { Raster } from '../imaging/types'
+
+/** A file the model needs, served from our own site. Downloaded once, then kept offline. */
+export interface ModelFile {
+  url: string
+  /** Download size, for the progress bar and for asking before using mobile data. */
+  bytes: number
+}
+
+/**
+ * What a model has to provide to power the AI filter. To swap the model, write another
+ * one of these and point `activeModel` in ./active.ts to it. Nothing else changes.
+ */
+export interface EnhanceModel {
+  files: ModelFile[]
+  /** Gets the contents of `files`, in order. Runs in a worker, and only once. */
+  load: (files: ArrayBuffer[]) => Promise<Enhance>
+}
+
+/** Takes a straightened page and returns the cleaned page, at the same size. */
+export type Enhance = (page: Raster) => Promise<Raster>

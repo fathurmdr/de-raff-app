@@ -5,14 +5,15 @@ import { go } from '../lib/router'
 
 /** An object URL for a blob that is released when it is no longer shown. */
 export function useBlobUrl(blob: Blob | undefined): string | undefined {
-  const [url, setUrl] = useState<string>()
+  const [made, setMade] = useState<{ blob: Blob; url: string }>()
   useEffect(() => {
     if (!blob) return
-    const next = URL.createObjectURL(blob)
-    setUrl(next)
-    return () => URL.revokeObjectURL(next)
+    const url = URL.createObjectURL(blob)
+    setMade({ blob, url })
+    return () => URL.revokeObjectURL(url)
   }, [blob])
-  return blob && url
+  // Right after a change, `made` still holds the old and already released URL.
+  return made && made.blob === blob ? made.url : undefined
 }
 
 export function BlobImage({ blob, alt, className }: { blob?: Blob; alt: string; className?: string }) {
