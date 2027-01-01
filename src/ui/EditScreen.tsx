@@ -14,6 +14,7 @@ import { AiProgress, rememberTime } from './AiProgress'
 import { BlobImage, Busy, Sheet, useBlobUrl } from './common'
 import { CropStage } from './CropStage'
 import { ImageSheet, imageName } from './ImageSheet'
+import { PageTrack, SLIDE_MS } from './PageTrack'
 import { useSwipe } from './useSwipe'
 
 const LOOKS: Look[] = ['auto', 'color', 'ai', 'gray', 'bw', 'original']
@@ -27,27 +28,37 @@ const LOOK_NAMES: Record<Look, string> = {
 }
 const PREVIEW_SIDE = 1400
 
-/** Which side the next page slides in from, after a swipe. */
-let arriving: 'next' | 'previous' | undefined
+/** What was on screen when turning the page, so the next one shows at once instead of loading again. */
+let turned: { page: Page; pages: Page[] } | undefined
+
+const startEdit = (p: Page): Edit => ({
+  corners: p.corners,
+  rotation: p.rotation,
+  filter: p.filter,
+  adjust: p.adjust ?? NO_ADJUST,
+})
 
 export function EditScreen({ pageId, step }: { pageId: string; step: 'crop' | 'filter' }) {
-  const [page, setPage] = useState<Page | null>()
-  const [edit, setEdit] = useState<Edit>()
+  const [known] = useState(() => (turned?.page.id === pageId ? turned : undefined))
+  const [page, setPage] = useState<Page | null | undefined>(known?.page)
+  const [edit, setEdit] = useState<Edit | undefined>(known && startEdit(known.page))
 
   useEffect(() => {
+    turned = undefined
+    if (known) return
     getPage(pageId).then(
       (p) => {
         setPage(p ?? null)
         if (!p) return
         rememberEnhanced(p)
-        setEdit({ corners: p.corners, rotation: p.rotation, filter: p.filter, adjust: p.adjust ?? NO_ADJUST })
+        setEdit(startEdit(p))
       },
       (e) => {
         console.error(e)
         setPage(null)
       },
     )
-  }, [pageId])
+  }, [pageId, known])
 
   if (page === null) {
     return (
@@ -65,7 +76,7 @@ export function EditScreen({ pageId, step }: { pageId: string; step: 'crop' | 'f
   return step === 'crop' ? (
     <CropStep page={page} edit={edit} setEdit={setEdit} />
   ) : (
-    <FilterStep page={page} edit={edit} setEdit={setEdit} />
+    <FilterStep page={page} edit={edit} setEdit={setEdit} knownPages={known?.pages} />
   )
 }
 
@@ -120,7 +131,7 @@ function CropStep({ page, edit, setEdit }: StepProps) {
   )
 }
 
-function FilterStep({ page, edit, setEdit }: StepProps) {
+function FilterStep({ page, edit, setEdit, knownPages }: StepProps & { knownPages?: Page[] }) {
   const [previews, setPreviews] = useState<Partial<Record<Look, Blob>>>({})
   const [shown, setShown] = useState<Blob>(page.result)
   const [original, setOriginal] = useState<Blob>()
@@ -257,43 +268,65 @@ function FilterStep({ page, edit, setEdit }: StepProps) {
     }
   }
 
-  const [pageIds, setPageIds] = useState<string[]>([])
+  const [pages, setPages] = useState(knownPages ?? [])
   useEffect(() => {
-    getDoc(page.docId).then((d) => setPageIds(d?.doc.pageIds ?? []), console.error)
-  }, [page.docId])
-  const index = pageIds.indexOf(page.id)
+    if (!knownPages) getDoc(page.docId).then((d) => setPages(d?.pages ?? []), console.error)
+  }, [page.docId, knownPages])
+  const index = pages.findIndex((p) => p.id === page.id)
+  const before = index > 0 ? pages[index - 1] : undefined
+  const after = index >= 0 ? pages[index + 1] : undefined
 
-  const [slide] = useState(arriving)
+  /** The side the track is moving to while the page turns. */
+  const [turning, setTurning] = useState<1 | -1>()
+  const open = useRef(true)
   useEffect(() => {
-    arriving = undefined
+    open.current = true
+    return () => {
+      open.current = false
+    }
   }, [])
 
   /** Moves to the page before or after this one. Changes are saved first. */
   async function turn(by: 1 | -1) {
-    const pageId = pageIds[index + by]
-    if (!pageId || saving) return
+    const target = by === 1 ? after : before
+    if (!target || saving || turning) return
+    setTurning(by)
+    setError(undefined)
+    const slid = new Promise((resolve) => setTimeout(resolve, SLIDE_MS))
+    let current = page
+    let settled = false
     const changed =
       page.filter !== filter ||
       page.rotation !== rotation ||
       JSON.stringify([page.corners, page.adjust ?? NO_ADJUST]) !== JSON.stringify([corners, adjust])
     // An AI result that isn't there yet is left out, so turning the page never has to wait for it.
     if (changed && !waitingForAi) {
-      setSaving('page')
+      // Saving starts right away. It only shows when it takes longer than the slide.
+      void slid.then(() => !settled && open.current && setSaving('page'))
       try {
-        await updatePage({ ...page, ...(await renderPage(page.id, page.photo, edit)) })
+        current = { ...page, ...(await renderPage(page.id, page.photo, edit)) }
+        await updatePage(current)
+        settled = true
       } catch (e) {
         console.error(e)
+        settled = true
+        await slid
         setSaving(undefined)
+        setTurning(undefined)
         setError('Halaman gagal disimpan. Cek sisa penyimpanan, lalu coba lagi.')
         return
       }
     }
-    arriving = by === 1 ? 'next' : 'previous'
-    go({ screen: 'edit', pageId, step: 'filter' }, { replace: true })
+    await slid
+    // The user may have gone back in the meantime.
+    if (!open.current) return
+    rememberEnhanced(target)
+    turned = { page: target, pages: pages.map((p) => (p.id === page.id ? current : p)) }
+    go({ screen: 'edit', pageId: target.id, step: 'filter' }, { replace: true })
   }
   const swipe = useSwipe({
-    onNext: index >= 0 && index < pageIds.length - 1 ? () => void turn(1) : undefined,
-    onPrevious: index > 0 ? () => void turn(-1) : undefined,
+    onNext: after ? () => void turn(1) : undefined,
+    onPrevious: before ? () => void turn(-1) : undefined,
   })
 
   async function save() {
@@ -310,7 +343,7 @@ function FilterStep({ page, edit, setEdit }: StepProps) {
   }
 
   return (
-    <div className="screen dark">
+    <div className="screen dark" inert={turning !== undefined && !saving}>
       <header className="top">
         <button className="icon-button" aria-label="Kembali" onClick={() => back({ screen: 'doc', docId: page.docId })}>
           <ArrowLeft />
@@ -326,8 +359,11 @@ function FilterStep({ page, edit, setEdit }: StepProps) {
         </button>
         {filter !== 'original' && (
           <button
-            className="pill"
+            className="icon-button hold"
+            aria-label="Tahan buat lihat asli"
+            title="Tahan buat lihat asli"
             aria-pressed={comparing}
+            disabled={!original}
             onPointerDown={() => setComparing(true)}
             onPointerUp={() => setComparing(false)}
             onPointerLeave={() => setComparing(false)}
@@ -336,36 +372,40 @@ function FilterStep({ page, edit, setEdit }: StepProps) {
             onKeyUp={() => setComparing(false)}
             onContextMenu={(e) => e.preventDefault()}
           >
-            Tahan: lihat asli
+            <CompareIcon />
           </button>
         )}
       </header>
       <main className="preview" {...swipe.handlers}>
-        <div className={`preview-page ${slide ?? ''}`} style={swipe.style}>
-          <BlobImage
-            blob={comparing && original ? original : shown}
-            alt={comparing ? 'Hasil tanpa filter' : 'Hasil scan'}
-          />
-        </div>
-        {progress && <AiProgress progress={progress} onCancel={() => setLook('auto')} />}
+        <PageTrack before={before?.result} after={after?.result} offset={swipe.offset} turning={turning}>
+          {/* Both stay loaded, so comparing switches without a blank moment in between. */}
+          <div className="layer" hidden={comparing}>
+            <BlobImage blob={shown} alt="Hasil scan" />
+          </div>
+          <div className="layer" hidden={!comparing}>
+            <BlobImage blob={original} alt="Hasil tanpa filter" />
+          </div>
+        </PageTrack>
+        {comparing && <span className="badge">Asli</span>}
+        {progress && !turning && <AiProgress progress={progress} onCancel={() => setLook('auto')} />}
       </main>
-      {pageIds.length > 1 && index >= 0 && (
+      {pages.length > 1 && index >= 0 && (
         <nav className="pager" aria-label="Halaman">
           <button
             className="icon-button"
             aria-label="Halaman sebelumnya"
-            disabled={index === 0}
+            disabled={!before}
             onClick={() => void turn(-1)}
           >
             <ChevronLeft />
           </button>
           <span>
-            {index + 1} dari {pageIds.length}
+            {index + 1} dari {pages.length}
           </span>
           <button
             className="icon-button"
             aria-label="Halaman berikutnya"
-            disabled={index === pageIds.length - 1}
+            disabled={!after}
             onClick={() => void turn(1)}
           >
             <ChevronRight />
@@ -446,5 +486,16 @@ function FilterStep({ page, edit, setEdit }: StepProps) {
       {image && <ImageSheet name={image.name} page={image} onClose={() => setImage(undefined)} />}
       {saving && <Busy>{saving === 'page' ? 'Menyimpan halaman' : 'Nyiapin gambar'}</Busy>}
     </div>
+  )
+}
+
+/** A picture split in two, with one half filled: before and after. */
+function CompareIcon() {
+  return (
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M9 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4" />
+      <path d="M15 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4z" fill="currentColor" />
+      <path d="M12 2v20" />
+    </svg>
   )
 }
