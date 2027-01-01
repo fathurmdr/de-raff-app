@@ -746,6 +746,8 @@ a.button.primary {
 .lens {
   --frame: min(100vw - 32px, 50dvh, 560px);
   --frame-top: calc(68px + var(--safe-top));
+  /* Height of the closed card with the result. */
+  --card: calc(132px + var(--safe-bottom));
   position: relative;
   overflow: hidden;
 }
@@ -778,8 +780,7 @@ a.button.primary {
   margin-top: auto;
 }
 
-.lens-frame,
-.lens-shot {
+.lens-frame {
   position: absolute;
   left: 50%;
   top: var(--frame-top);
@@ -787,10 +788,7 @@ a.button.primary {
   height: var(--frame);
   translate: -50%;
   border-radius: 20px;
-}
-
-/* The shadow dims everything around the frame. */
-.lens-frame {
+  /* Dims everything around the frame. */
   box-shadow:
     0 0 0 3px var(--marker),
     0 0 0 200vmax #0d0e10a6;
@@ -812,19 +810,23 @@ a.button.primary {
   vector-effect: non-scaling-stroke;
 }
 
+/* All the room above the closed card, so a zoomed picture can use it. */
 .lens-shot {
-  display: grid;
-  place-items: center;
-  overflow: hidden;
+  position: absolute;
+  inset: var(--frame-top) 0 var(--card);
+  container-type: size;
 }
 
 .lens-shot.photo {
   background: var(--bg);
+  box-shadow: 0 0 0 200vmax var(--bg);
 }
 
 .pick-area {
   display: grid;
-  place-items: center;
+  justify-items: center;
+  align-items: start;
+  overflow: hidden;
   width: 100%;
   height: 100%;
   touch-action: none;
@@ -835,13 +837,26 @@ a.button.primary {
 
 .pick-picture {
   position: relative;
-  width: min(100%, var(--frame) * var(--ratio));
+  /* Exactly where the frame was. */
+  width: var(--frame);
+}
+
+.photo .pick-area {
+  align-items: center;
+}
+
+.photo .pick-picture {
+  width: min(100cqw, 100cqh * var(--ratio));
 }
 
 .pick-picture canvas {
   display: block;
   width: 100%;
   height: 100%;
+}
+
+.lens-shot:not(.photo) canvas {
+  border-radius: 20px;
 }
 
 .lens polygon.waiting {
@@ -876,67 +891,112 @@ a.button.primary {
   }
 }
 
-.lens-panel {
+.drawer {
   position: absolute;
-  inset: calc(var(--frame-top) + var(--frame) + 16px) 0 0;
+  inset: auto 0 0;
   z-index: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
   width: 100%;
   max-width: 640px;
   margin: 0 auto;
-  padding: 8px 16px calc(12px + var(--safe-bottom));
+  padding: 0 16px calc(12px + var(--safe-bottom));
   border-radius: 20px 20px 0 0;
   background: var(--surface);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
   animation: rise 0.22s ease-out;
 }
 
-.lens-panel > p,
-.lens-status {
+.drawer p {
   font-size: 0.9375rem;
 }
 
-.lens-panel > p {
-  margin-top: 8px;
+.drawer > p {
+  padding: 20px 0 16px;
 }
 
-.lens-status {
+.drawer-header {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 44px;
+  min-height: 64px;
+  padding-top: 16px;
 }
 
-.lens-status .pill {
+/* Covers the whole header, so a tap anywhere on it works. */
+.drawer-handle {
+  position: absolute;
+  inset: 0 -16px;
+  border: 0;
+  border-radius: 20px 20px 0 0;
+  background: none;
+}
+
+.drawer-handle::before {
+  content: '';
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  width: 40px;
+  height: 4px;
+  translate: -50%;
+  border-radius: 2px;
+  background: var(--soft);
+}
+
+.drawer-header p {
+  pointer-events: none;
+}
+
+.drawer-header .pill {
+  position: relative;
   margin: 0;
   background: var(--bg);
 }
 
-.lens-panel textarea {
-  flex: 1;
-  min-height: 0;
+.drawer-body {
+  height: 0;
+  max-height: 46dvh;
+  overflow: hidden;
+  transition: height 0.22s ease-out;
+}
+
+.drawer.open .drawer-body {
+  height: 46dvh;
+}
+
+.drawer textarea {
+  display: block;
   width: 100%;
+  height: 100%;
   padding: 0;
   border: 0;
   background: none;
   color: inherit;
   font: inherit;
   resize: none;
+  touch-action: pan-y;
+  user-select: text;
+  -webkit-user-select: text;
 }
 
-.lens-panel textarea:focus {
+.drawer textarea:focus {
   outline: none;
 }
 
 .lens-actions {
   display: flex;
   gap: 8px;
-  margin-top: auto;
+  padding-top: 8px;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .lens-panel,
+  .drawer-body {
+    transition: none;
+  }
+
+  .drawer,
   .lens polygon.waiting {
     animation: none;
   }

@@ -7,6 +7,7 @@ import type { Word } from '../ocr/model'
 import { back } from '../lib/router'
 import { CameraTop, useCamera, Viewfinder } from './camera'
 import { FileButton, Sheet, useCopy } from './common'
+import { Drawer } from './Drawer'
 import { Marks, PickArea } from './PickArea'
 
 /** Small frames while aiming, for speed. The picture that is read is larger, for small print. */
@@ -174,7 +175,7 @@ interface Piece extends Word {
   order: number
 }
 
-/** The frozen picture with its text on top, and below it the text that gets copied. */
+/** The frozen picture with its text on top, and a card below it with the text that gets copied. */
 function Result({ shot, reader, onRetake }: { shot: Shot; reader: TextReader; onRetake: () => void }) {
   const { canvas, photo } = shot
   /** `words` is missing for lines that are still being read. */
@@ -225,20 +226,42 @@ function Result({ shot, reader, onRetake }: { shot: Shot; reader: TextReader; on
   const text = edited ?? toText(rows, picked.size ? (w) => picked.has(w.order) : undefined)
   const waiting = lines.filter((l) => !l.words).map((l) => l.quad)
 
+  const actions = (
+    <>
+      <button className="tool" onClick={onRetake}>
+        <RotateCcw aria-hidden /> Ulang
+      </button>
+      {text && 'share' in navigator && (
+        <button className="tool" onClick={() => void navigator.share({ text }).catch(() => {})}>
+          <Share2 aria-hidden /> Bagikan
+        </button>
+      )}
+      <button className="button primary grow" disabled={!text} onClick={() => void copy(text)}>
+        <Copy aria-hidden /> <span aria-live="polite">{copied ?? (picked.size ? 'Salin pilihan' : 'Salin semua')}</span>
+      </button>
+    </>
+  )
+
   return (
     <>
       <div className={photo ? 'lens-shot photo' : 'lens-shot'}>
         {/* While reading, words still change places, so picking starts after that. */}
         <PickArea canvas={canvas} pieces={pieces} waiting={waiting} picked={picked} onPick={done ? pick : undefined} />
       </div>
-      <section className="lens-panel" aria-label="Hasil">
-        {failed ? (
-          <p role="alert">Teksnya gagal dibaca. Coba foto lagi.</p>
-        ) : done && !pieces.length ? (
-          <p role="status">Nggak ada teks yang kebaca. Coba lebih dekat, atau cari tempat yang lebih terang.</p>
-        ) : (
-          <>
-            <div className="lens-status">
+      {failed || (done && !pieces.length) ? (
+        <section className="drawer" aria-label="Hasil">
+          <p role={failed ? 'alert' : 'status'}>
+            {failed
+              ? 'Teksnya gagal dibaca. Coba foto lagi.'
+              : 'Nggak ada teks yang kebaca. Coba lebih dekat, atau cari tempat yang lebih terang.'}
+          </p>
+          <div className="lens-actions">{actions}</div>
+        </section>
+      ) : (
+        <Drawer
+          actions={actions}
+          header={
+            <>
               <p className="quiet" role="status">
                 {!done ? 'Membaca teks' : picked.size ? `${picked.size} kata dipilih` : 'Tap kata, atau geser buat blok teks'}
               </p>
@@ -247,30 +270,18 @@ function Result({ shot, reader, onRetake }: { shot: Shot; reader: TextReader; on
                   Batal pilih
                 </button>
               )}
-            </div>
-            <textarea
-              aria-label="Teks dari foto"
-              value={text}
-              readOnly={!done}
-              onChange={(e) => setEdited(e.target.value)}
-              spellCheck={false}
-            />
-          </>
-        )}
-        <div className="lens-actions">
-          <button className="tool" onClick={onRetake}>
-            <RotateCcw aria-hidden /> Ulang
-          </button>
-          {text && 'share' in navigator && (
-            <button className="tool" onClick={() => void navigator.share({ text }).catch(() => {})}>
-              <Share2 aria-hidden /> Bagikan
-            </button>
-          )}
-          <button className="button primary grow" disabled={!text} onClick={() => void copy(text)}>
-            <Copy aria-hidden /> <span aria-live="polite">{copied ?? (picked.size ? 'Salin pilihan' : 'Salin semua')}</span>
-          </button>
-        </div>
-      </section>
+            </>
+          }
+        >
+          <textarea
+            aria-label="Teks dari foto"
+            value={text}
+            readOnly={!done}
+            onChange={(e) => setEdited(e.target.value)}
+            spellCheck={false}
+          />
+        </Drawer>
+      )}
     </>
   )
 }
