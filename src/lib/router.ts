@@ -4,12 +4,15 @@ import { useSyncExternalStore } from 'react'
 export type Route =
   | { screen: 'home' }
   | { screen: 'camera'; docId?: string }
+  | { screen: 'qr' }
+  | { screen: 'text' }
   | { screen: 'doc'; docId: string }
   | { screen: 'edit'; pageId: string; step: 'crop' | 'filter' }
 
 export function parse(hash: string): Route {
   const [screen, id, step] = hash.replace(/^#\/?/, '').split('/')
   if (screen === 'camera') return { screen, docId: id || undefined }
+  if (screen === 'qr' || screen === 'text') return { screen }
   if (screen === 'doc' && id) return { screen, docId: id }
   if (screen === 'edit' && id) return { screen, pageId: id, step: step === 'crop' ? 'crop' : 'filter' }
   return { screen: 'home' }
@@ -21,6 +24,9 @@ function toHash(route: Route): string {
       return '#/'
     case 'camera':
       return `#/camera${route.docId ? `/${route.docId}` : ''}`
+    case 'qr':
+    case 'text':
+      return `#/${route.screen}`
     case 'doc':
       return `#/doc/${route.docId}`
     case 'edit':

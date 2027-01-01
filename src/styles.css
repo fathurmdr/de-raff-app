@@ -149,10 +149,6 @@ label:has(input:focus-visible) {
   padding: calc(20px + var(--safe-top)) 16px 12px;
 }
 
-.home-head .icon-button {
-  margin: -6px -8px -6px auto;
-}
-
 .top {
   display: flex;
   align-items: center;
@@ -376,6 +372,101 @@ label:has(input:focus-visible) {
 }
 
 /* Home */
+.camera-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.action {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  min-height: 112px;
+  padding: 16px;
+  border-radius: 20px;
+  background: var(--surface);
+  text-align: left;
+}
+
+.action svg {
+  width: 30px;
+  height: 30px;
+}
+
+.action strong {
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.action.primary {
+  grid-column: 1 / -1;
+  min-height: 148px;
+  background: var(--marker);
+  color: var(--on-marker);
+}
+
+.action.primary svg {
+  width: 40px;
+  height: 40px;
+}
+
+.action.primary strong {
+  display: block;
+  font-size: 1.375rem;
+  letter-spacing: -0.01em;
+}
+
+.action:active {
+  transform: scale(0.98);
+}
+
+.section-head {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  margin: 20px 0 6px;
+}
+
+.section-head h2 {
+  flex: 1;
+}
+
+@media (min-width: 640px) {
+  .camera-actions {
+    grid-template-columns: 2fr 1fr 1fr;
+  }
+
+  .action.primary {
+    grid-column: auto;
+  }
+}
+
+/* Main menu */
+.tabs {
+  display: flex;
+  justify-content: center;
+  flex: none;
+  padding: 6px 16px calc(6px + var(--safe-bottom));
+  background: var(--surface);
+  box-shadow: 0 -1px 0 var(--line);
+}
+
+.tab {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  flex: 1;
+  max-width: 180px;
+  min-height: 52px;
+  border-radius: 12px;
+  color: var(--soft);
+  font-size: 0.8125rem;
+}
+
 .version {
   position: relative;
   display: flex;
@@ -387,6 +478,16 @@ label:has(input:focus-visible) {
   color: var(--soft);
   font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
+}
+
+.tab svg {
+  width: 24px;
+  height: 24px;
+}
+
+.tab[aria-current] {
+  color: var(--ink);
+  font-weight: 600;
 }
 
 .version [data-busy='true'] svg {
@@ -698,6 +799,397 @@ label:has(input:focus-visible) {
 
 .shutter:active:not(:disabled) {
   transform: scale(0.94);
+}
+
+/* QR */
+.aim {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(62%, 280px);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border: 3px solid var(--marker);
+  border-radius: 24px;
+  pointer-events: none;
+}
+
+.facts {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+}
+
+.facts dt {
+  font-size: 0.875rem;
+  color: var(--soft);
+}
+
+.facts dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.facts .code {
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.sheet .wide {
+  width: 100%;
+}
+
+.raw {
+  max-height: 30dvh;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+a.button {
+  color: inherit;
+  text-decoration: none;
+}
+
+a.button.primary {
+  color: var(--on-marker);
+}
+
+/* Text from the camera. The picture fills the screen and the controls float on top. */
+.lens {
+  /* Height of the closed card with the result. */
+  --card: calc(132px + var(--safe-bottom));
+  /* The colour phones use for picked text. */
+  --pick: #3b82f6;
+  position: relative;
+  overflow: hidden;
+}
+
+.lens .top,
+.lens .shutter-bar {
+  position: relative;
+  z-index: 1;
+}
+
+.lens .viewfinder {
+  position: absolute;
+  inset: 0;
+}
+
+.lens .viewfinder video {
+  object-fit: cover;
+}
+
+.lens .viewfinder .hint {
+  top: auto;
+  bottom: calc(128px + var(--safe-bottom));
+}
+
+.lens .hint:empty {
+  display: none;
+}
+
+.lens .shutter-bar {
+  margin-top: auto;
+}
+
+/* Keeps the white buttons readable on white paper. */
+.lens::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1;
+  height: calc(88px + var(--safe-top));
+  background: linear-gradient(#0d0e10b3, transparent);
+  pointer-events: none;
+}
+
+.lens .shutter-bar {
+  background: linear-gradient(transparent, #0d0e10b3);
+}
+
+.pick-marks svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  opacity: 0.5;
+  mix-blend-mode: overlay;
+}
+
+/* The stroke rounds the corners. Opacity is on the whole drawing, so overlaps don't show. */
+.pick-marks polygon {
+  fill: #fff;
+  stroke: #fff;
+  stroke-width: 5;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.pick-marks svg.lines {
+  animation: appear 0.25s ease-out;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+/* A light goes over the photo while it is being read. */
+.reading {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.reading::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(transparent 30%, #ffffff3d 50%, transparent 70%);
+  animation: sweep 1.3s ease-in-out infinite alternate;
+}
+
+@keyframes sweep {
+  from {
+    translate: 0 -45%;
+  }
+  to {
+    translate: 0 45%;
+  }
+}
+
+.reading p {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 20px 12px 14px;
+  border-radius: 24px;
+  background: var(--surface);
+  box-shadow: 0 2px 12px #0006;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.reading .spin {
+  width: 24px;
+  height: 24px;
+}
+
+/* The photo is dimmed and its text lights up in a greyish white. The letters stay dark, also on white paper. */
+.pick-marks {
+  position: absolute;
+  background: #0d0e1052;
+  pointer-events: none;
+}
+
+.pick-marks svg.picked {
+  opacity: 1;
+  mix-blend-mode: multiply;
+}
+
+.pick-marks svg.picked polygon {
+  fill: #a8c8ff;
+  stroke: #a8c8ff;
+}
+
+/* All the room above the closed card. */
+.lens-shot {
+  position: absolute;
+  inset: 0 0 var(--card);
+  background: var(--bg);
+  /* Goes on behind the round corners of the card. */
+  box-shadow: 0 40px 0 var(--bg);
+}
+
+.pick-area {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.pick-area canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+
+/* The drop is small, the part that can be touched is not. */
+.pick-handle {
+  position: absolute;
+  width: 48px;
+  height: 48px;
+  margin: -6px 0 0 -12px;
+}
+
+.pick-handle[data-end='from'] {
+  margin-left: -36px;
+}
+
+.pick-handle::before {
+  content: '';
+  position: absolute;
+  left: 12px;
+  top: 6px;
+  width: 24px;
+  height: 24px;
+  border-radius: 0 50% 50%;
+  background: var(--pick);
+}
+
+.pick-handle[data-end='from']::before {
+  border-radius: 50% 0 50% 50%;
+}
+
+.pick-menu {
+  position: absolute;
+  display: flex;
+  translate: -50%;
+  padding: 0 8px;
+  border-radius: 24px;
+  background: var(--surface);
+  box-shadow: 0 2px 12px #0006;
+}
+
+.pick-menu button {
+  min-height: 48px;
+  padding: 0 14px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+}
+
+.drawer {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 1;
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 0 16px calc(12px + var(--safe-bottom));
+  border-radius: 20px 20px 0 0;
+  background: var(--surface);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  animation: rise 0.22s ease-out;
+}
+
+.drawer p {
+  font-size: 0.9375rem;
+}
+
+.drawer > p {
+  padding: 20px 0 16px;
+}
+
+.drawer-header {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 64px;
+  padding-top: 16px;
+}
+
+/* Covers the whole header, so a tap anywhere on it works. */
+.drawer-handle {
+  position: absolute;
+  inset: 0 -16px;
+  border: 0;
+  border-radius: 20px 20px 0 0;
+  background: none;
+}
+
+.drawer-handle::before {
+  content: '';
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  width: 40px;
+  height: 4px;
+  translate: -50%;
+  border-radius: 2px;
+  background: var(--soft);
+}
+
+.drawer-header p {
+  pointer-events: none;
+}
+
+.drawer-header .pill {
+  position: relative;
+  margin: 0;
+  background: var(--bg);
+}
+
+.drawer-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 0;
+  max-height: 46dvh;
+  overflow: hidden;
+  transition: height 0.22s ease-out;
+}
+
+.drawer.open .drawer-body {
+  height: 46dvh;
+}
+
+.drawer textarea {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  resize: none;
+  touch-action: pan-y;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.drawer textarea:focus {
+  outline: none;
+}
+
+.lens-actions {
+  display: flex;
+  gap: 8px;
+  padding-top: 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawer-body {
+    transition: none;
+  }
+
+  .drawer,
+  .pick-marks svg.lines {
+    animation: none;
+  }
+
+  .reading::before {
+    display: none;
+  }
 }
 
 /* Crop */

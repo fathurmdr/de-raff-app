@@ -21,7 +21,8 @@
     "onnxruntime-web": "^1.31.1",
     "pdf-lib": "^1.17.1",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "zxing-wasm": "^3.1.9"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",

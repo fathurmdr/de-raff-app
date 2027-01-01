@@ -1,9 +1,10 @@
-import { Camera, Images, ScanLine, Trash2 } from 'lucide-react'
+import { Images, QrCode, ScanLine, ScanText, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { go } from '../lib/router'
 import { deleteAllDocs, listDocs } from '../lib/store'
 import { DocMenu, UndoDelete, useDelete } from './DeleteDoc'
 import { BlobImage, Busy, FileButton, Sheet, useImport } from './common'
+import { TabBar } from './TabBar'
 import { VersionInfo } from './VersionInfo'
 
 type Item = Awaited<ReturnType<typeof listDocs>>[number]
@@ -45,21 +46,45 @@ export function HomeScreen() {
       <header className="home-head">
         <img src="/icon.svg" alt="" width="36" height="36" />
         <h1>De Raff</h1>
-        {items && items.length > 0 && (
-          <button
-            className="icon-button"
-            aria-label="Hapus semua dokumen"
-            onClick={() => {
-              setDeleteError(false)
-              setConfirming(true)
-            }}
-          >
-            <Trash2 />
-          </button>
-        )}
       </header>
 
       <main className="content">
+        <div className="camera-actions">
+          <button className="action primary" onClick={() => go({ screen: 'camera' })}>
+            <ScanLine aria-hidden />
+            <span>
+              <strong>Scan dokumen</strong>
+              <span>Foto kertas jadi PDF yang rapi</span>
+            </span>
+          </button>
+          <button className="action" onClick={() => go({ screen: 'qr' })}>
+            <QrCode aria-hidden />
+            <strong>QR &amp; barcode</strong>
+          </button>
+          <button className="action" onClick={() => go({ screen: 'text' })}>
+            <ScanText aria-hidden />
+            <strong>Ambil teks</strong>
+          </button>
+        </div>
+
+        <div className="section-head">
+          <h2>Dokumen</h2>
+          <FileButton className="icon-button" label="Bikin dokumen dari galeri" onFiles={(f) => void importFiles(f)}>
+            <Images aria-hidden />
+          </FileButton>
+          {items && items.length > 0 && (
+            <button
+              className="icon-button"
+              aria-label="Hapus semua dokumen"
+              onClick={() => {
+                setDeleteError(false)
+                setConfirming(true)
+              }}
+            >
+              <Trash2 />
+            </button>
+          )}
+        </div>
         {loadError && (
           <p className="notice" role="alert">
             Penyimpanan browser nggak bisa dibuka. Kalau lagi pakai mode privat, coba buka di jendela biasa.
@@ -67,12 +92,9 @@ export function HomeScreen() {
         )}
         {error && <p className="notice" role="alert">{error}</p>}
         {items?.length === 0 && (
-          <div className="empty">
-            <ScanLine size={56} strokeWidth={1.25} aria-hidden />
-            <h2>Belum ada dokumen</h2>
-            <p>Foto kertasnya, nanti tepinya dicari, dilurusin, dan dibersihin otomatis.</p>
-            <p className="quiet">Semua diproses di perangkat ini. Nggak ada yang di-upload.</p>
-          </div>
+          <p className="quiet">
+            Hasil scan bakal muncul di sini. Semua diproses di perangkat ini, nggak ada yang di-upload.
+          </p>
         )}
         {items && items.length > 0 && (
           <ul className="doc-list">
@@ -97,14 +119,7 @@ export function HomeScreen() {
         <VersionInfo />
       </main>
 
-      <footer className="bar">
-        <FileButton className="button" onFiles={(f) => void importFiles(f)}>
-          <Images aria-hidden /> Galeri
-        </FileButton>
-        <button className="button primary grow" onClick={() => go({ screen: 'camera' })}>
-          <Camera aria-hidden /> Scan
-        </button>
-      </footer>
+      <TabBar />
       {confirming && (
         <Sheet title="Hapus semua dokumen?" onClose={() => setConfirming(false)}>
           <p>

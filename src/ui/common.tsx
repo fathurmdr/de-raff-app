@@ -125,6 +125,7 @@ export function FileButton({
   className,
   children,
   capture,
+  single,
   label,
 }: {
   onFiles: (files: File[]) => void
@@ -132,6 +133,7 @@ export function FileButton({
   children: ReactNode
   /** Opens the phone's own camera app instead of the gallery. */
   capture?: boolean
+  single?: boolean
   label?: string
 }) {
   return (
@@ -141,7 +143,7 @@ export function FileButton({
         accept="image/*"
         aria-label={label}
         className="visually-hidden"
-        multiple={!capture}
+        multiple={!capture && !single}
         capture={capture ? 'environment' : undefined}
         onChange={(e) => {
           onFiles([...(e.target.files ?? [])])
@@ -151,4 +153,24 @@ export function FileButton({
       {children}
     </label>
   )
+}
+
+/** Copies text. `copied` holds a short message right after, to show on the button. */
+export function useCopy() {
+  const [copied, setCopied] = useState<string>()
+  useEffect(() => {
+    if (!copied) return
+    const timer = setTimeout(() => setCopied(undefined), 2000)
+    return () => clearTimeout(timer)
+  }, [copied])
+  async function copy(text: string) {
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopied('Tersalin')
+    } catch (e) {
+      console.error(e)
+      setCopied('Gagal disalin')
+    }
+  }
+  return { copied, copy }
 }

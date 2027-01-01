@@ -19,7 +19,7 @@ export default defineConfig({
       injectRegister: false,
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
       workbox: {
-        globPatterns: ['**/*.{js,mjs,css,html,svg,png,woff2}'],
+        globPatterns: ['**/*.{js,mjs,css,html,svg,png,woff2}', '**/zxing_reader-*.wasm'],
         globIgnores: ['sw-legacy.js'],
         importScripts: ['sw-legacy.js'],
       },
