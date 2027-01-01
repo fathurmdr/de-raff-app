@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { prepareZXingModule, readBarcodes, writeBarcode } from 'zxing-wasm/full'
-import { expect, test } from 'vitest'
+import { beforeAll, expect, test } from 'vitest'
+import { createConfirm, FORMATS, isQr, toCode } from '../src/qr/formats'
 import { parseQr } from '../src/qr/parse'
 
 test('links show the site that really opens', () => {
@@ -35,10 +36,32 @@ test('QRIS shows who gets paid', () => {
   expect(parseQr('000201 bukan pembayaran')).toEqual({ kind: 'text' })
 })
 
-test('the reader decodes a dense code', async () => {
+beforeAll(() => {
   const wasm = readFileSync(new URL('../node_modules/zxing-wasm/dist/full/zxing_full.wasm', import.meta.url))
   prepareZXingModule({ overrides: { wasmBinary: wasm.buffer.slice(wasm.byteOffset, wasm.byteOffset + wasm.length) as ArrayBuffer } })
-  const { image } = await writeBarcode(qris, { format: 'QRCode', scale: 4 })
-  const [found] = await readBarcodes(image!, { formats: ['QRCode'] })
-  expect(found.text).toBe(qris)
+})
+
+test.each([
+  ['QRCode', qris],
+  ['EAN13', '8991234567891'],
+  ['EAN8', '12345670'],
+  ['UPCA', '012345678905'],
+  ['Code128', 'JP1234567890'],
+  ['Code39', 'PAKET-42'],
+  ['ITF', '12345678901231'],
+] as const)('reads %s', async (format, text) => {
+  const { image } = await writeBarcode(text, { format, scale: 4 })
+  const [raw] = await readBarcodes(image!, { formats: FORMATS, maxNumberOfSymbols: 1 })
+  const found = toCode(raw)
+  expect(found.text).toBe(text)
+  expect(found.format).toContain(format)
+  expect(isQr(found.format)).toBe(format === 'QRCode')
+})
+
+test('a barcode needs two frames that agree, a QR code one', () => {
+  const confirm = createConfirm()
+  const a = { text: '111', format: 'ITF' }
+  const b = { text: '222', format: 'ITF' }
+  const qr = { text: 'x', format: 'QRCode' }
+  expect([a, b, null, b, b, qr].map(confirm)).toEqual([null, null, null, null, b, qr])
 })

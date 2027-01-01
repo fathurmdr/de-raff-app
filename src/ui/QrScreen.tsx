@@ -1,6 +1,7 @@
 import { Copy, ExternalLink, Images } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { QrReader } from '../qr'
+import { createConfirm, formatName, isQr, type Code } from '../qr/formats'
 import { parseQr, type QrContent } from '../qr/parse'
 import { CameraTop, useCamera, useFrames, Viewfinder } from './camera'
 import { Busy, FileButton, Sheet, useCopy } from './common'
@@ -8,7 +9,8 @@ import { Busy, FileButton, Sheet, useCopy } from './common'
 export function QrScreen() {
   const camera = useCamera({ width: 1920, height: 1080 })
   const reader = useRef<QrReader>(null)
-  const [text, setText] = useState<string>()
+  const [confirm] = useState(createConfirm)
+  const [code, setCode] = useState<Code>()
   const [message, setMessage] = useState<string>()
   const [reading, setReading] = useState(false)
 
@@ -18,23 +20,24 @@ export function QrScreen() {
     return () => r.close()
   }, [])
 
-  function show(found: string) {
+  function show(found: Code) {
     navigator.vibrate?.(40)
     setMessage(undefined)
-    setText(found)
+    setCode(found)
   }
 
   useFrames(camera, {
-    active: text === undefined && !reading,
+    active: code === undefined && !reading,
     maxSide: 1280,
     pause: 100,
     onFrame: async (frame) => {
       const found = await reader.current?.read(frame).catch((e) => {
         console.error(e)
-        setMessage('Pembaca QR gagal jalan. Tutup, lalu buka lagi.')
+        setMessage('Pembaca kode gagal jalan. Tutup, lalu buka lagi.')
         return null
       })
-      if (found) show(found)
+      const sure = confirm(found ?? null)
+      if (sure) show(sure)
     },
   })
 
@@ -44,7 +47,7 @@ export function QrScreen() {
     try {
       const found = await reader.current!.read(photo)
       if (found) show(found)
-      else setMessage('Nggak ada QR di foto itu. Coba foto yang lebih dekat.')
+      else setMessage('Nggak ada QR atau barcode di foto itu. Coba foto yang lebih dekat.')
     } catch (e) {
       console.error(e)
       setMessage('Foto nggak bisa dibuka. Coba pakai JPG atau PNG.')
@@ -58,7 +61,7 @@ export function QrScreen() {
       <CameraTop camera={camera} />
       <Viewfinder
         camera={camera}
-        hint={message ?? (camera.blocked ? '' : 'Arahin ke kode QR')}
+        hint={message ?? (camera.blocked ? '' : 'Arahin ke QR atau barcode')}
         onFiles={(f) => void readPhoto(f)}
       >
         <div className="aim" aria-hidden />
@@ -68,7 +71,12 @@ export function QrScreen() {
           <Images aria-hidden /> Baca dari galeri
         </FileButton>
       </footer>
-      {text !== undefined && <QrSheet text={text} onClose={() => setText(undefined)} />}
+      {code &&
+        (isQr(code.format) ? (
+          <QrSheet text={code.text} onClose={() => setCode(undefined)} />
+        ) : (
+          <BarcodeSheet code={code} onClose={() => setCode(undefined)} />
+        ))}
       {reading && <Busy>Membaca foto</Busy>}
     </div>
   )
@@ -146,6 +154,29 @@ function QrSheet({ text, onClose }: { text: string; onClose: () => void }) {
             <ExternalLink aria-hidden /> Buka
           </a>
         )}
+      </div>
+      <form method="dialog">
+        <button className="button wide">Scan lagi</button>
+      </form>
+    </Sheet>
+  )
+}
+
+/** A barcode only holds a number. What it stands for is in a database somewhere else. */
+function BarcodeSheet({ code, onClose }: { code: Code; onClose: () => void }) {
+  const { copied, copy } = useCopy()
+  return (
+    <Sheet title="Barcode" onClose={onClose}>
+      <dl className="facts">
+        <div>
+          <dt>{formatName(code.format)}</dt>
+          <dd className="code">{code.text}</dd>
+        </div>
+      </dl>
+      <div className="sheet-actions">
+        <button className="button primary" onClick={() => void copy(code.text)}>
+          <Copy aria-hidden /> <span aria-live="polite">{copied ?? 'Salin kode'}</span>
+        </button>
       </div>
       <form method="dialog">
         <button className="button wide">Scan lagi</button>

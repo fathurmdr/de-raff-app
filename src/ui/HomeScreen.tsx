@@ -52,7 +52,7 @@ export function HomeScreen() {
           </button>
           <button className="action" onClick={() => go({ screen: 'qr' })}>
             <QrCode aria-hidden />
-            <strong>Scan QR</strong>
+            <strong>QR &amp; barcode</strong>
           </button>
           <button className="action" onClick={() => go({ screen: 'text' })}>
             <ScanText aria-hidden />
