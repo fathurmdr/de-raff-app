@@ -58,7 +58,8 @@ export default defineConfig({
         ],
         // Large, and only needed for reading text. Downloaded on first use, see src/ocr.
         // The PDF.js scripts stand in for browsers without WebAssembly, which can't run the app.
-        globIgnores: ['**/tesseract-core-*', 'pdfjs/wasm/*.js'],
+        globIgnores: ['**/tesseract-core-*', 'pdfjs/wasm/*.js', 'sw-legacy.js'],
+        importScripts: ['sw-legacy.js'],
         runtimeCaching: [
           { urlPattern: /\/assets\/tesseract-core-/, handler: 'CacheFirst', options: { cacheName: OCR_CACHE } },
           // 168 character maps for older Asian PDFs: kept once one is needed.

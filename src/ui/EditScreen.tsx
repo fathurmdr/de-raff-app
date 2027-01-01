@@ -1,4 +1,4 @@
-import { ArrowLeft, Check, Crop, ImageDown, Maximize, RotateCw, ScanLine, SlidersHorizontal, Sparkles } from 'lucide-react'
+import { ArrowLeft, Check, ChevronLeft, ChevronRight, Crop, ImageDown, Maximize, RotateCw, ScanLine, SlidersHorizontal, Sparkles } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Cancelled, cancelEnhance, downloadSize, isDownloaded, release, type Progress } from '../enhance'
 import { NO_ADJUST, type Adjust } from '../imaging/adjust'
@@ -14,6 +14,7 @@ import { AiProgress, rememberTime } from './AiProgress'
 import { BlobImage, Busy, Sheet, useBlobUrl } from './common'
 import { CropStage } from './CropStage'
 import { ImageSheet, imageName } from './ImageSheet'
+import { useSwipe } from './useSwipe'
 
 const LOOKS: Look[] = ['auto', 'color', 'ai', 'gray', 'bw', 'original']
 const LOOK_NAMES: Record<Look, string> = {
@@ -25,6 +26,9 @@ const LOOK_NAMES: Record<Look, string> = {
   original: 'Asli',
 }
 const PREVIEW_SIDE = 1400
+
+/** Which side the next page slides in from, after a swipe. */
+let arriving: 'next' | 'previous' | undefined
 
 export function EditScreen({ pageId, step }: { pageId: string; step: 'crop' | 'filter' }) {
   const [page, setPage] = useState<Page | null>()
@@ -118,7 +122,7 @@ function CropStep({ page, edit, setEdit }: StepProps) {
 
 function FilterStep({ page, edit, setEdit }: StepProps) {
   const [previews, setPreviews] = useState<Partial<Record<Look, Blob>>>({})
-  const [shown, setShown] = useState<Blob>()
+  const [shown, setShown] = useState<Blob>(page.result)
   const [original, setOriginal] = useState<Blob>()
   const [comparing, setComparing] = useState(false)
   const [saving, setSaving] = useState<'page' | 'image'>()
@@ -253,6 +257,45 @@ function FilterStep({ page, edit, setEdit }: StepProps) {
     }
   }
 
+  const [pageIds, setPageIds] = useState<string[]>([])
+  useEffect(() => {
+    getDoc(page.docId).then((d) => setPageIds(d?.doc.pageIds ?? []), console.error)
+  }, [page.docId])
+  const index = pageIds.indexOf(page.id)
+
+  const [slide] = useState(arriving)
+  useEffect(() => {
+    arriving = undefined
+  }, [])
+
+  /** Moves to the page before or after this one. Changes are saved first. */
+  async function turn(by: 1 | -1) {
+    const pageId = pageIds[index + by]
+    if (!pageId || saving) return
+    const changed =
+      page.filter !== filter ||
+      page.rotation !== rotation ||
+      JSON.stringify([page.corners, page.adjust ?? NO_ADJUST]) !== JSON.stringify([corners, adjust])
+    // An AI result that isn't there yet is left out, so turning the page never has to wait for it.
+    if (changed && !waitingForAi) {
+      setSaving('page')
+      try {
+        await updatePage({ ...page, ...(await renderPage(page.id, page.photo, edit)) })
+      } catch (e) {
+        console.error(e)
+        setSaving(undefined)
+        setError('Halaman gagal disimpan. Cek sisa penyimpanan, lalu coba lagi.')
+        return
+      }
+    }
+    arriving = by === 1 ? 'next' : 'previous'
+    go({ screen: 'edit', pageId, step: 'filter' }, { replace: true })
+  }
+  const swipe = useSwipe({
+    onNext: index >= 0 && index < pageIds.length - 1 ? () => void turn(1) : undefined,
+    onPrevious: index > 0 ? () => void turn(-1) : undefined,
+  })
+
   async function save() {
     setSaving('page')
     setError(undefined)
@@ -297,10 +340,38 @@ function FilterStep({ page, edit, setEdit }: StepProps) {
           </button>
         )}
       </header>
-      <main className="preview">
-        <BlobImage blob={comparing && original ? original : shown} alt={comparing ? 'Hasil tanpa filter' : 'Hasil scan'} />
+      <main className="preview" {...swipe.handlers}>
+        <div className={`preview-page ${slide ?? ''}`} style={swipe.style}>
+          <BlobImage
+            blob={comparing && original ? original : shown}
+            alt={comparing ? 'Hasil tanpa filter' : 'Hasil scan'}
+          />
+        </div>
         {progress && <AiProgress progress={progress} onCancel={() => setLook('auto')} />}
       </main>
+      {pageIds.length > 1 && index >= 0 && (
+        <nav className="pager" aria-label="Halaman">
+          <button
+            className="icon-button"
+            aria-label="Halaman sebelumnya"
+            disabled={index === 0}
+            onClick={() => void turn(-1)}
+          >
+            <ChevronLeft />
+          </button>
+          <span>
+            {index + 1} dari {pageIds.length}
+          </span>
+          <button
+            className="icon-button"
+            aria-label="Halaman berikutnya"
+            disabled={index === pageIds.length - 1}
+            onClick={() => void turn(1)}
+          >
+            <ChevronRight />
+          </button>
+        </nav>
+      )}
       {adjusting ? (
         <AdjustPanel
           look={filter}
