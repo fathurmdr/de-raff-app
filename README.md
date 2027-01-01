@@ -29,6 +29,11 @@ npm run preview   # jalanin hasil build, dengan header yang sama kayak di Vercel
 Kamera cuma bisa dibuka lewat HTTPS atau `localhost`. Buat coba di HP, paling gampang
 pakai preview deployment Vercel.
 
+## Nomor versi
+
+Ada di `package.json` dan tampil di bawah halaman utama. Naikin tiap rilis: angka tengah buat
+fitur baru, angka belakang buat perbaikan.
+
 ## Isi kode
 
 | Folder | Isi |

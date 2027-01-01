@@ -1,2 +1,2 @@
 /** Filled in by vite.config.ts. */
-declare const __VERSION__: { commit: string; date: string }
+declare const __VERSION__: { name: string; commit: string }
