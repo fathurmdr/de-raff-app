@@ -9,7 +9,8 @@ Yang sudah ada, semuanya dari kamera atau galeri:
   lalu disimpan atau dibagikan sebagai PDF atau JPG per halaman.
 - **Scan QR dan barcode.** QR: link, Wi-Fi, QRIS, kontak, dan teks biasa. Barcode produk dan paket:
   nomornya bisa disalin.
-- **Ambil teks (OCR).** Bahasa Indonesia dan Inggris, hasilnya bisa diedit dan disalin.
+- **Ambil teks (OCR).** Arahin kotaknya ke teks, tekan, lalu pilih baris yang mau disalin. Buat tulisan
+  huruf Latin, termasuk bahasa Indonesia dan Inggris.
 
 PDF tools: gabung, pisah, atur halaman, kecilin, gambar ke PDF, tanda tangan, watermark, dan
 password (AES-256).
@@ -39,7 +40,7 @@ pakai preview deployment Vercel.
 | `src/enhance` | Filter AI dan Haluskan. Modelnya jalan di perangkat lewat ONNX Runtime Web. |
 | `src/pdf` | Mesin PDF tools. qpdf buat susun halaman dan password, PDF.js buat nampilin. |
 | `src/qr` | Baca QR dan barcode, dan kenali isi QR. |
-| `src/ocr` | Baca teks dari foto. File bahasanya di-download pas pertama dipakai. |
+| `src/ocr` | Cari dan baca teks di gambar, lewat ONNX Runtime Web. Modelnya di-download pas pertama dipakai. |
 | `src/lib` | Penyimpanan (IndexedDB), bikin PDF, navigasi. |
 | `src/ui` | Layar: daftar dokumen, kamera, crop, filter, dokumen. |
 
@@ -78,8 +79,8 @@ Model dan library yang dipakai:
   `src/enhance/models/gcdrnet/LICENSE.txt`.
 - Haluskan: [SCUNet](https://github.com/cszn/SCUNet), lisensi Apache 2.0, lihat
   `src/enhance/models/scunet/LICENSE.txt`. Perubahan dari versi aslinya ditulis di situ juga.
-- Pembaca teks: [Tesseract.js](https://github.com/naptha/tesseract.js) dan data bahasa
-  [Tesseract](https://github.com/tesseract-ocr/tessdata), lisensi Apache 2.0.
+- Pembaca teks: PP-OCRv6 tiny dari [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR), lisensi
+  Apache 2.0, lihat `src/ocr/models/ppocrv6-tiny/LICENSE.txt`.
 - Pembaca QR dan barcode: [zxing-wasm](https://github.com/Sec-ant/zxing-wasm), lisensi MIT, berisi
   [ZXing-C++](https://github.com/zxing-cpp/zxing-cpp), lisensi Apache 2.0.
 - PDF: [qpdf](https://github.com/qpdf/qpdf) (Apache 2.0) lewat

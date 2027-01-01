@@ -726,11 +726,6 @@ label:has(input:focus-visible) {
   width: 100%;
 }
 
-.empty progress {
-  width: 200px;
-  accent-color: var(--marker);
-}
-
 .raw {
   max-height: 30dvh;
   overflow-y: auto;
@@ -747,43 +742,165 @@ a.button.primary {
   color: var(--on-marker);
 }
 
-/* Text from a photo */
-.text-result {
-  flex: 1;
-  min-height: 0;
+/* Text from the camera. The picture fills the screen and the controls float on top. */
+.lens {
+  --frame: min(100vw - 32px, 50dvh, 560px);
+  --frame-top: calc(68px + var(--safe-top));
+  position: relative;
+  overflow: hidden;
+}
+
+.lens .top,
+.lens .shutter-bar {
+  position: relative;
+  z-index: 1;
+}
+
+.lens .viewfinder {
+  position: absolute;
+  inset: 0;
+}
+
+.lens .viewfinder video {
+  object-fit: cover;
+}
+
+.lens .viewfinder .hint {
+  bottom: auto;
+  top: calc(var(--frame-top) + var(--frame) + 16px);
+}
+
+.lens .hint:empty {
+  display: none;
+}
+
+.lens .shutter-bar {
+  margin-top: auto;
+}
+
+.lens-frame,
+.lens-shot {
+  position: absolute;
+  left: 50%;
+  top: var(--frame-top);
+  width: var(--frame);
+  height: var(--frame);
+  translate: -50%;
+  border-radius: 20px;
+}
+
+/* The shadow dims everything around the frame. */
+.lens-frame {
+  box-shadow:
+    0 0 0 3px var(--marker),
+    0 0 0 200vmax #0d0e10a6;
+}
+
+.lens-frame svg,
+.lens-shot svg {
+  position: absolute;
+  inset: 0;
   width: 100%;
-  max-width: 800px;
-  margin: 0 auto;
-  padding: 4px 16px;
+  height: 100%;
+}
+
+.lens polygon {
+  fill: #ffd60a47;
+  stroke: var(--marker);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.lens-shot {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.lens-shot.photo {
+  background: var(--bg);
+}
+
+.lens-picture {
+  position: relative;
+  width: min(100%, var(--frame) * var(--ratio));
+}
+
+.lens-picture canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.lens-picture svg {
+  touch-action: none;
+  cursor: pointer;
+}
+
+.lens polygon.waiting {
+  fill: #ffd60a1f;
+  animation: waiting 0.8s ease-in-out infinite alternate;
+}
+
+.lens polygon.off {
+  fill: transparent;
+  stroke-opacity: 0.45;
+}
+
+@keyframes waiting {
+  to {
+    fill: #ffd60a5c;
+  }
+}
+
+.lens-panel {
+  position: absolute;
+  inset: calc(var(--frame-top) + var(--frame) + 16px) 0 0;
+  z-index: 1;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-}
-
-.text-photos {
-  display: flex;
-  flex: none;
   gap: 8px;
-  overflow-x: auto;
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 16px 16px calc(12px + var(--safe-bottom));
+  border-radius: 20px 20px 0 0;
+  background: var(--surface);
+  animation: rise 0.22s ease-out;
 }
 
-.text-photos img {
-  height: 96px;
-  border-radius: 6px;
-  box-shadow: 0 0 0 1px var(--line);
+.lens-panel > p {
+  font-size: 0.9375rem;
 }
 
-.text-result textarea {
+.lens-panel textarea {
   flex: 1;
   min-height: 0;
   width: 100%;
-  padding: 16px;
+  padding: 0;
   border: 0;
-  border-radius: 16px;
-  background: var(--surface);
+  background: none;
   color: inherit;
   font: inherit;
   resize: none;
+}
+
+.lens-panel textarea:focus {
+  outline: none;
+}
+
+.lens-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lens-panel,
+  .lens polygon.waiting {
+    animation: none;
+  }
 }
 
 /* Crop */

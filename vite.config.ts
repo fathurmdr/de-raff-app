@@ -4,7 +4,6 @@ import { dirname, join, normalize } from 'node:path'
 import react from '@vitejs/plugin-react'
 import { defaultClientConditions, defineConfig, type Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
-import { OCR_CACHE } from './src/ocr/cache.ts'
 import { version } from './version.ts'
 
 // Preview with the same headers as production, so a CSP mistake shows up locally.
@@ -57,12 +56,10 @@ export default defineConfig({
           'pdfjs/{standard_fonts,iccs}/*',
           'pdfjs/wasm/*.wasm',
         ],
-        // Large, and only needed for reading text. Downloaded on first use, see src/ocr.
         // The PDF.js scripts stand in for browsers without WebAssembly, which can't run the app.
-        globIgnores: ['**/tesseract-core-*', 'pdfjs/wasm/*.js', 'sw-legacy.js'],
+        globIgnores: ['pdfjs/wasm/*.js', 'sw-legacy.js'],
         importScripts: ['sw-legacy.js'],
         runtimeCaching: [
-          { urlPattern: /\/assets\/tesseract-core-/, handler: 'CacheFirst', options: { cacheName: OCR_CACHE } },
           // 168 character maps for older Asian PDFs: kept once one is needed.
           { urlPattern: /\/pdfjs\//, handler: 'CacheFirst', options: { cacheName: 'pdfjs' } },
         ],
