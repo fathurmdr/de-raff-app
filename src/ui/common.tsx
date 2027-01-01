@@ -36,7 +36,14 @@ export function useBlobUrl(blob: Blob | undefined): string | undefined {
 
 export function BlobImage({ blob, alt, className }: { blob?: Blob; alt: string; className?: string }) {
   const url = useBlobUrl(blob)
-  return url ? <img src={url} alt={alt} className={className} /> : null
+  // A new blob has no URL yet on its first render. Staying on the old picture until then keeps
+  // the element in place, and the browser shows the old picture until the new one has loaded.
+  const last = useRef<string>(undefined)
+  useEffect(() => {
+    if (url || !blob) last.current = url
+  }, [url, blob])
+  const src = url ?? (blob && last.current)
+  return src ? <img src={src} alt={alt} className={className} decoding="sync" /> : null
 }
 
 export function Busy({ children }: { children: ReactNode }) {
