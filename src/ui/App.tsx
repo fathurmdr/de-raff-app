@@ -1,8 +1,12 @@
+import { lazy, Suspense } from 'react'
 import { useRoute } from '../lib/router'
 import { CameraScreen } from './CameraScreen'
 import { DocScreen } from './DocScreen'
 import { EditScreen } from './EditScreen'
 import { HomeScreen } from './HomeScreen'
+
+// A chunk of its own, so the scanner doesn't wait for the PDF tools.
+const PdfScreen = lazy(() => import('./pdf/PdfScreen').then((m) => ({ default: m.PdfScreen })))
 
 export function App() {
   const route = useRoute()
@@ -15,5 +19,11 @@ export function App() {
       return <DocScreen key={route.docId} docId={route.docId} />
     case 'edit':
       return <EditScreen key={route.pageId} pageId={route.pageId} step={route.step} />
+    case 'pdf':
+      return (
+        <Suspense fallback={<div className="screen" />}>
+          <PdfScreen key={route.tool} tool={route.tool} />
+        </Suspense>
+      )
   }
 }

@@ -6,12 +6,14 @@ export type Route =
   | { screen: 'camera'; docId?: string }
   | { screen: 'doc'; docId: string }
   | { screen: 'edit'; pageId: string; step: 'crop' | 'filter' }
+  | { screen: 'pdf'; tool?: string }
 
 export function parse(hash: string): Route {
   const [screen, id, step] = hash.replace(/^#\/?/, '').split('/')
   if (screen === 'camera') return { screen, docId: id || undefined }
   if (screen === 'doc' && id) return { screen, docId: id }
   if (screen === 'edit' && id) return { screen, pageId: id, step: step === 'crop' ? 'crop' : 'filter' }
+  if (screen === 'pdf') return { screen, tool: id || undefined }
   return { screen: 'home' }
 }
 
@@ -25,6 +27,8 @@ function toHash(route: Route): string {
       return `#/doc/${route.docId}`
     case 'edit':
       return `#/edit/${route.pageId}/${route.step}`
+    case 'pdf':
+      return `#/pdf${route.tool ? `/${route.tool}` : ''}`
   }
 }
 
