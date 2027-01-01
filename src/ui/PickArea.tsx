@@ -102,8 +102,12 @@ export function PickArea({
       return
     }
     const gap = (p: Point) => Math.max(20, Math.hypot(p.x - other.x, p.y - other.y))
-    const frame = ref.current!.parentElement!.getBoundingClientRect()
-    const center = { x: frame.left + frame.width / 2, y: frame.top + frame.height / 2 }
+    // Where the picture sits before zooming. It never leaves a gap there.
+    const picture = ref.current!
+    const area = picture.parentElement!.getBoundingClientRect()
+    const width = picture.offsetWidth
+    const height = picture.offsetHeight
+    const center = { x: area.left + picture.offsetLeft + width / 2, y: area.top + picture.offsetTop + height / 2 }
     setView((v) => {
       const zoom = Math.min(MAX_ZOOM, Math.max(1, (v.zoom * gap(now)) / gap(old)))
       const k = zoom / v.zoom
@@ -115,8 +119,8 @@ export function PickArea({
       }
       return {
         zoom,
-        x: move((old.x + other.x) / 2, (now.x + other.x) / 2, center.x, v.x, frame.width),
-        y: move((old.y + other.y) / 2, (now.y + other.y) / 2, center.y, v.y, frame.height),
+        x: move((old.x + other.x) / 2, (now.x + other.x) / 2, center.x, v.x, width),
+        y: move((old.y + other.y) / 2, (now.y + other.y) / 2, center.y, v.y, height),
       }
     })
   }
