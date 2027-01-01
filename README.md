@@ -72,21 +72,18 @@ Bagian app yang lain nggak perlu diubah. Model lama di HP pengguna kehapus sendi
 
 De Raff open source dengan lisensi [MIT](LICENSE).
 
-Model yang dipakai:
+Model dan library yang dipakai:
 
 - Filter AI: [GCDRNet](https://github.com/ZZZHANG-jx/GCDRNet), lisensi MIT, lihat
   `src/enhance/models/gcdrnet/LICENSE.txt`.
 - Haluskan: [SCUNet](https://github.com/cszn/SCUNet), lisensi Apache 2.0, lihat
   `src/enhance/models/scunet/LICENSE.txt`. Perubahan dari versi aslinya ditulis di situ juga.
-
-PDF: [qpdf](https://github.com/qpdf/qpdf) (Apache 2.0) lewat
-[@neslinesli93/qpdf-wasm](https://github.com/neslinesli93/qpdf-wasm) (ISC),
-[PDF.js](https://github.com/mozilla/pdf.js) (Apache 2.0),
-[pdf-lib](https://github.com/Hopding/pdf-lib) (MIT), dan
-[fflate](https://github.com/101arrowz/fflate) (MIT).
-
-Pembaca teks: [Tesseract.js](https://github.com/naptha/tesseract.js) dan data bahasa
-[Tesseract](https://github.com/tesseract-ocr/tessdata), lisensi Apache 2.0.
-
-Pembaca QR: [zxing-wasm](https://github.com/Sec-ant/zxing-wasm), lisensi MIT, berisi
-[ZXing-C++](https://github.com/zxing-cpp/zxing-cpp), lisensi Apache 2.0.
+- Pembaca teks: [Tesseract.js](https://github.com/naptha/tesseract.js) dan data bahasa
+  [Tesseract](https://github.com/tesseract-ocr/tessdata), lisensi Apache 2.0.
+- Pembaca QR dan barcode: [zxing-wasm](https://github.com/Sec-ant/zxing-wasm), lisensi MIT, berisi
+  [ZXing-C++](https://github.com/zxing-cpp/zxing-cpp), lisensi Apache 2.0.
+- PDF: [qpdf](https://github.com/qpdf/qpdf) (Apache 2.0) lewat
+  [@neslinesli93/qpdf-wasm](https://github.com/neslinesli93/qpdf-wasm) (ISC),
+  [PDF.js](https://github.com/mozilla/pdf.js) (Apache 2.0),
+  [pdf-lib](https://github.com/Hopding/pdf-lib) (MIT), dan
+  [fflate](https://github.com/101arrowz/fflate) (MIT).
