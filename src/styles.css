@@ -697,6 +697,11 @@ label:has(input:focus-visible) {
   overflow-wrap: anywhere;
 }
 
+.facts .code {
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
 .sheet .wide {
   width: 100%;
 }

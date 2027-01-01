@@ -1,3 +1,4 @@
+import { FORMATS, toCode, type Code } from './formats'
 import { prepareZXingModule, readBarcodes } from 'zxing-wasm/reader'
 import wasmUrl from 'zxing-wasm/reader/zxing_reader.wasm?url'
 
@@ -22,8 +23,9 @@ self.onmessage = async ({ data }: MessageEvent<{ id: number; image: ImageData | 
   const { id, image } = data
   try {
     const pixels = image instanceof Blob ? await toImageData(image) : image
-    const [found] = await readBarcodes(pixels, { formats: ['QRCode'], maxNumberOfSymbols: 1 })
-    self.postMessage({ id, text: found?.text ?? null })
+    const [found] = await readBarcodes(pixels, { formats: FORMATS, maxNumberOfSymbols: 1 })
+    const code: Code | null = found ? toCode(found) : null
+    self.postMessage({ id, code })
   } catch (error) {
     self.postMessage({ id, error: error instanceof Error ? error.message : String(error) })
   }

@@ -5,9 +5,10 @@ atau laptop kamu: nggak ada server, API, atau akun.
 
 Yang sudah ada, semuanya dari kamera atau galeri:
 
-- **Scan dokumen.** Tepi kertas dicari otomatis, dilurusin, dibersihin pakai filter yang bisa
-  diatur, lalu disimpan atau dibagikan sebagai PDF atau JPG per halaman.
-- **Scan QR.** Link, Wi-Fi, QRIS, kontak, dan teks biasa.
+- **Scan dokumen.** Tepi kertas dicari otomatis, dilurusin, dibersihin pakai filter yang bisa diatur,
+  lalu disimpan atau dibagikan sebagai PDF atau JPG per halaman.
+- **Scan QR dan barcode.** QR: link, Wi-Fi, QRIS, kontak, dan teks biasa. Barcode produk dan paket:
+  nomornya bisa disalin.
 - **Ambil teks (OCR).** Bahasa Indonesia dan Inggris, hasilnya bisa diedit dan disalin.
 
 PDF tools: gabung, pisah, atur halaman, kecilin, gambar ke PDF, tanda tangan, watermark, dan
@@ -37,7 +38,7 @@ pakai preview deployment Vercel.
 | `src/imaging` | Deteksi tepi, lurusin, dan filter biasa. Jalan di Web Worker. |
 | `src/enhance` | Filter AI. Modelnya jalan di perangkat lewat ONNX Runtime Web. |
 | `src/pdf` | Mesin PDF tools. qpdf buat susun halaman dan password, PDF.js buat nampilin. |
-| `src/qr` | Baca QR dan kenali isinya. |
+| `src/qr` | Baca QR dan barcode, dan kenali isi QR. |
 | `src/ocr` | Baca teks dari foto. File bahasanya di-download pas pertama dipakai. |
 | `src/lib` | Penyimpanan (IndexedDB), bikin PDF, navigasi. |
 | `src/ui` | Layar: daftar dokumen, kamera, crop, filter, dokumen. |
