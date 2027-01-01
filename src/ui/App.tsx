@@ -1,16 +1,29 @@
 import { lazy, Suspense } from 'react'
 import { useRoute } from '../lib/router'
+import { useUpdate } from '../lib/update'
 import { CameraScreen } from './CameraScreen'
 import { DocScreen } from './DocScreen'
 import { EditScreen } from './EditScreen'
 import { HomeScreen } from './HomeScreen'
 import { QrScreen } from './QrScreen'
 import { TextScreen } from './TextScreen'
+import { UpdateNotice } from './UpdateNotice'
 
 // A chunk of its own, so the scanner doesn't wait for the PDF tools.
 const PdfScreen = lazy(() => import('./pdf/PdfScreen').then((m) => ({ default: m.PdfScreen })))
 
 export function App() {
+  const update = useUpdate()
+  const atHome = useRoute().screen === 'home'
+  return (
+    <>
+      <Screen />
+      {update.ready && atHome && <UpdateNotice onUpdate={update.apply} />}
+    </>
+  )
+}
+
+function Screen() {
   const route = useRoute()
   switch (route.screen) {
     case 'home':
