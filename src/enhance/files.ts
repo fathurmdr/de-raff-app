@@ -9,6 +9,16 @@ export async function hasFiles(files: ModelFile[], cacheName = CACHE): Promise<b
   return found.every(Boolean)
 }
 
+/** How much of the files is not on the device yet. Also counts what another model brought in. */
+export async function missingBytes(files: ModelFile[], cacheName = CACHE): Promise<number> {
+  const found = await Promise.all(files.map((f) => findFile(f.url, cacheName)))
+  return files.reduce((sum, f, i) => sum + (found[i] ? 0 : f.bytes), 0)
+}
+
+// Models share the large runtime file, so look in their caches too before downloading it again.
+const findFile = async (url: string, cacheName: string) =>
+  (await (await caches.open(cacheName)).match(url)) ?? (await caches.match(url))
+
 /** Loads the files from the device, downloading what is missing. */
 export async function fetchFiles(
   files: ModelFile[],
@@ -24,9 +34,11 @@ export async function fetchFiles(
   let loaded = 0
   const result: ArrayBuffer[] = []
   for (const file of files) {
-    const stored = await cache.match(file.url)
+    const stored = await findFile(file.url, cacheName)
     if (stored) {
       loaded += file.bytes
+      // Keep a copy here, because the other model may be removed one day.
+      if (!(await cache.match(file.url))) await cache.put(file.url, stored.clone()).catch(console.error)
       result.push(await stored.arrayBuffer())
       continue
     }

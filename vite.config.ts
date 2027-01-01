@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs'
 import react from '@vitejs/plugin-react'
 import { defaultClientConditions, defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
-import { OCR_CACHE } from './src/ocr/cache.ts'
 
 // Preview with the same headers as production, so a CSP mistake shows up locally.
 const vercel = JSON.parse(readFileSync(new URL('./vercel.json', import.meta.url), 'utf8')) as {
@@ -20,12 +19,8 @@ export default defineConfig({
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
       workbox: {
         globPatterns: ['**/*.{js,mjs,css,html,svg,png,woff2}', '**/zxing_reader-*.wasm'],
-        // Large, and only needed for reading text. Downloaded on first use, see src/ocr.
-        globIgnores: ['sw-legacy.js', '**/tesseract-core-*'],
+        globIgnores: ['sw-legacy.js'],
         importScripts: ['sw-legacy.js'],
-        runtimeCaching: [
-          { urlPattern: /\/assets\/tesseract-core-/, handler: 'CacheFirst', options: { cacheName: OCR_CACHE } },
-        ],
       },
       manifest: {
         id: '/',
