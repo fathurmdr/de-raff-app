@@ -156,7 +156,7 @@ function Sign({ pdf }: { pdf: OpenPdf }) {
         </Sheet>
       )}
       {busy && <Busy>{busy}</Busy>}
-      {result && <ResultView result={result} edit="Geser posisi" onClose={clear} />}
+      {result && <ResultView result={result} edit="Ubah posisi" onClose={clear} />}
     </>
   )
 }

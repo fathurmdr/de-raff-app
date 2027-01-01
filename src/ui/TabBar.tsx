@@ -4,7 +4,7 @@ import { go, useRoute, type Route } from '../lib/router'
 /** The main sections of the app. The bar shows up as soon as there is more than one. */
 const TABS: { label: string; icon: LucideIcon; route: Route }[] = [
   { label: 'Kamera', icon: Camera, route: { screen: 'home' } },
-  { label: 'PDF', icon: FileText, route: { screen: 'pdf' } },
+  { label: 'Dokumen', icon: FileText, route: { screen: 'pdf' } },
 ]
 
 /** Goes at the bottom of the start screen of each section, not on the screens below it. */

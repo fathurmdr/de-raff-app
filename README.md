@@ -12,10 +12,13 @@ Yang sudah ada, semuanya dari kamera atau galeri:
 - **Ambil teks (OCR).** Arahin kamera ke teks, tekan, lalu pilih dan salin langsung di fotonya. Buat tulisan
   huruf Latin, termasuk bahasa Indonesia dan Inggris.
 
-PDF tools: gabung, pisah, atur halaman, kecilin, gambar ke PDF, tanda tangan, watermark, dan
-password (AES-256).
+Tab Dokumen:
 
-Bisa di-install ke layar utama HP (PWA) dan jalan offline. Convert menyusul.
+- **PDF.** Gabung, pisah, atur halaman, kompres sampai ukuran tertentu, tanda tangan, watermark, dan
+  password (AES-256). Hasilnya bisa dilihat dulu sebelum disimpan.
+- **Gambar.** Kompres sampai ukuran tertentu, ubah format (JPG, PNG, WebP), dan gambar ke PDF.
+
+Bisa di-install ke layar utama HP (PWA) dan jalan offline. Convert Word dan Excel menyusul.
 
 ## Jalanin
 
@@ -38,7 +41,7 @@ pakai preview deployment Vercel.
 | --- | --- |
 | `src/imaging` | Deteksi tepi, lurusin, dan filter biasa. Jalan di Web Worker. |
 | `src/enhance` | Filter AI dan Haluskan. Modelnya jalan di perangkat lewat ONNX Runtime Web. |
-| `src/pdf` | Mesin PDF tools. qpdf buat susun halaman dan password, PDF.js buat nampilin. |
+| `src/pdf` | Mesin PDF tools, kompres, dan ubah format gambar. qpdf buat susun halaman dan password, PDF.js buat nampilin. |
 | `src/qr` | Baca QR dan barcode, dan kenali isi QR. |
 | `src/ocr` | Cari dan baca teks di gambar, lewat ONNX Runtime Web. Modelnya di-download pas pertama dipakai. |
 | `src/lib` | Penyimpanan (IndexedDB), bikin PDF, navigasi. |

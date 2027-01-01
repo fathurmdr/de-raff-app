@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import type { Point } from '../../imaging/types'
 import type { OpenPdf } from '../../pdf/open'
 import { BlobImage } from '../common'
@@ -16,7 +16,8 @@ const DOUBLE_TAP_MS = 300
 const PLAIN = { zoom: 1, x: 0, y: 0 }
 
 /** One page at a time. Swipe to turn, pinch or double tap to zoom. */
-export function PageViewer({ pdf }: { pdf: OpenPdf }) {
+export function PageViewer({ of }: { of: OpenPdf | Blob }) {
+  const count = of instanceof Blob ? 1 : of.pageCount
   const area = useRef<HTMLDivElement>(null)
   const [page, setPage] = useState(0)
   const [view, setView] = useState(PLAIN)
@@ -25,7 +26,7 @@ export function PageViewer({ pdf }: { pdf: OpenPdf }) {
   const fingers = useRef(new Map<number, Point>())
   const press = useRef<{ start: Point; moved: boolean; pinched: boolean }>(undefined)
   const lastTap = useRef<{ time: number; at: Point }>(undefined)
-  const last = pdf.pageCount - 1
+  const last = count - 1
 
   function turn(by: number) {
     const next = Math.min(last, Math.max(0, page + by))
@@ -149,7 +150,9 @@ export function PageViewer({ pdf }: { pdf: OpenPdf }) {
         className="viewer"
         role="group"
         tabIndex={0}
-        aria-label={`Preview halaman ${page + 1} dari ${pdf.pageCount}. Panah kiri dan kanan buat ganti halaman, plus dan minus buat zoom.`}
+        aria-label={
+          last ? `Preview halaman ${page + 1} dari ${count}. Panah kiri dan kanan untuk ganti halaman, plus dan minus untuk zoom.` : 'Preview. Plus dan minus untuk zoom.'
+        }
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerEnd}
@@ -161,7 +164,9 @@ export function PageViewer({ pdf }: { pdf: OpenPdf }) {
           style={{ '--page': page, '--aside': `${aside ?? 0}px`, transition: aside === undefined ? undefined : 'none' } as CSSProperties}
         >
           {near.map((i) => (
-            <Leaf key={i} pdf={pdf} index={i} view={i === page ? view : undefined} />
+            <Leaf key={i} index={i} view={i === page ? view : undefined}>
+              {of instanceof Blob ? <BlobImage blob={of} alt="" /> : <PdfPage pdf={of} index={i} close={i === page && view.zoom > 1.2} />}
+            </Leaf>
           ))}
         </div>
       </div>
@@ -171,7 +176,7 @@ export function PageViewer({ pdf }: { pdf: OpenPdf }) {
             <ChevronLeft />
           </button>
           <span aria-live="polite">
-            Halaman {page + 1} dari {pdf.pageCount}
+            Halaman {page + 1} dari {count}
           </span>
           <button className="icon-button" aria-label="Halaman berikutnya" disabled={page === last} onClick={() => turn(1)}>
             <ChevronRight />
@@ -183,11 +188,7 @@ export function PageViewer({ pdf }: { pdf: OpenPdf }) {
 }
 
 /** `view` is only there for the page in the middle. */
-function Leaf({ pdf, index, view }: { pdf: OpenPdf; index: number; view?: typeof PLAIN }) {
-  const close = (view?.zoom ?? 1) > 1.2
-  const plain = usePageImage(pdf, index, 1600)
-  const sharp = usePageImage(pdf, index, 3200, close)
-  const image = close && sharp ? sharp : plain
+function Leaf({ index, view, children }: { index: number; view?: typeof PLAIN; children: ReactNode }) {
   return (
     <div
       className={view ? 'leaf current' : 'leaf'}
@@ -199,7 +200,14 @@ function Leaf({ pdf, index, view }: { pdf: OpenPdf; index: number; view?: typeof
         } as CSSProperties
       }
     >
-      <BlobImage blob={image} alt="" />
+      {children}
     </div>
   )
+}
+
+/** Drawn again with more detail when it is zoomed in. */
+function PdfPage({ pdf, index, close }: { pdf: OpenPdf; index: number; close: boolean }) {
+  const plain = usePageImage(pdf, index, 1600)
+  const sharp = usePageImage(pdf, index, 3200, close)
+  return <BlobImage blob={close && sharp ? sharp : plain} alt="" />
 }

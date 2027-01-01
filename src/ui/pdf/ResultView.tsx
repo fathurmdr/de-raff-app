@@ -2,6 +2,7 @@ import { ArrowLeft, ChevronRight, LoaderCircle, Wrench } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { fileName } from '../../lib/pdf'
 import { leaveLayers, useLayer } from '../../lib/router'
+import { MIME } from '../../pdf/pictures'
 import { closePdf, openPdf, type OpenPdf } from '../../pdf/open'
 import { Drawer } from '../Drawer'
 import { FileActions } from '../FileActions'
@@ -26,7 +27,7 @@ export function ResultView({
     <Layer level={1} title={parts ? `${parts.length} file` : 'Hasil'} edit={edit} result={result} onClose={onClose}>
       {parts ? (
         <main className="content">
-          <p className="quiet parts-note">Tap file buat lihat isinya atau simpan satu saja.</p>
+          <p className="quiet parts-note">Ketuk file untuk melihat isinya</p>
           <ul className="file-list">
             {parts.map((p) => (
               <li key={p.name}>
@@ -34,9 +35,7 @@ export function ResultView({
                   <span className="doc-cover">{p.cover}</span>
                   <span className="doc-info">
                     <strong>{p.name}</strong>
-                    <span>
-                      {p.pages} halaman, {fileSize(p.file.size)}
-                    </span>
+                    <span>{p.summary}</span>
                   </span>
                   <ChevronRight aria-hidden />
                 </button>
@@ -48,7 +47,7 @@ export function ResultView({
         <Preview result={result} />
       )}
       {part && (
-        <Layer level={2} title={part.name} result={{ ...part, note: result.note }} onClose={() => setPart(undefined)}>
+        <Layer level={2} title={part.name} result={{ ...part, note: result.partNote }} onClose={() => setPart(undefined)}>
           <Preview result={part} />
         </Layer>
       )}
@@ -98,7 +97,10 @@ function Layer(props: {
             </button>
           )}
         </header>
-        <div className="result-main">{children}</div>
+        <div className="result-main">
+          {result.warning && <p className="result-warning">{result.warning}</p>}
+          {children}
+        </div>
         {saving && <div className="result-shade" onClick={() => setSaving(false)} />}
         <SaveCard result={result} open={saving} onOpen={setSaving} />
       </div>
@@ -109,8 +111,9 @@ function Layer(props: {
 function SaveCard({ result, open, onOpen }: { result: Result; open: boolean; onOpen: (open: boolean) => void }) {
   const [name, setName] = useState(result.name)
   const zip = Boolean(result.parts)
-  const file = new File([result.file], fileName(name, zip ? 'zip' : undefined), {
-    type: zip ? 'application/zip' : 'application/pdf',
+  const format = zip ? 'zip' : (result.format ?? 'pdf')
+  const file = new File([result.file], fileName(name, format), {
+    type: format === 'zip' || format === 'pdf' ? `application/${format}` : MIME[format],
   })
   return (
     <Drawer
@@ -121,7 +124,7 @@ function SaveCard({ result, open, onOpen }: { result: Result; open: boolean; onO
       header={
         <p className="save-head">
           <strong>{file.name}</strong>
-          <span>{result.summary ?? fileSize(file.size)}</span>
+          <span>{zip ? fileSize(file.size) : (result.summary ?? fileSize(file.size))}</span>
         </p>
       }
       actions={
@@ -140,9 +143,9 @@ function SaveCard({ result, open, onOpen }: { result: Result; open: boolean; onO
         Nama file
         <input value={name} maxLength={100} onChange={(e) => setName(e.target.value)} enterKeyHint="done" />
       </label>
-      {zip && <p className="quiet">Semua PDF-nya digabung dalam satu file ZIP.</p>}
+      {zip && <p className="quiet">Semua file disimpan dalam satu ZIP.</p>}
       {result.note && <p className="quiet">{result.note}</p>}
-      {!zip && !result.password && (
+      {format === 'pdf' && !result.password && (
         <button
           className="button"
           onClick={() => {
@@ -158,7 +161,11 @@ function SaveCard({ result, open, onOpen }: { result: Result; open: boolean; onO
 }
 
 /** Opens the finished file itself, so what is shown is what gets saved. */
-function Preview({ result: { file, name, password } }: { result: Pick<Result, 'file' | 'name' | 'password'> }) {
+function Preview({ result }: { result: Pick<Result, 'file' | 'name' | 'password' | 'format'> }) {
+  return (result.format ?? 'pdf') === 'pdf' ? <PdfPreview {...result} /> : <PageViewer of={result.file} />
+}
+
+function PdfPreview({ file, name, password }: Pick<Result, 'file' | 'name' | 'password'>) {
   const [pdf, setPdf] = useState<OpenPdf>()
   const [failed, setFailed] = useState(false)
   useEffect(() => {
@@ -181,11 +188,11 @@ function Preview({ result: { file, name, password } }: { result: Pick<Result, 'f
     }
   }, [file, name, password])
 
-  if (pdf) return <PageViewer pdf={pdf} />
+  if (pdf) return <PageViewer of={pdf} />
   return (
     <div className="empty result-wait" role={failed ? 'alert' : 'status'}>
       {failed ? (
-        <p>Preview-nya nggak bisa ditampilin. Filenya tetap bisa disimpan, tapi cek dulu isinya sebelum dikirim.</p>
+        <p>Preview tidak bisa ditampilkan. File tetap bisa disimpan, periksa isinya sebelum dikirim.</p>
       ) : (
         <>
           <LoaderCircle className="spin" aria-hidden />

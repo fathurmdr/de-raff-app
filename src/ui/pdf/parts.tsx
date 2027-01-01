@@ -1,8 +1,10 @@
+import { zip } from 'fflate'
 import { FileText, FolderOpen } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { buildPdf } from '../../lib/pdf'
+import { buildPdf, fileName } from '../../lib/pdf'
 import { getDoc, listDocs } from '../../lib/store'
 import { closePdf, NeedsPassword, openPdf, pageImage, type OpenPdf } from '../../pdf/open'
+import type { Format } from '../../pdf/pictures'
 import { WrongPassword } from '../../pdf/qpdf'
 import { BlobImage, Sheet } from '../common'
 import { handOver } from './carry'
@@ -285,27 +287,42 @@ export interface Result {
   /** Without the extension. */
   name: string
   file: Blob
+  /** Without `parts`. A PDF when left out. */
+  format?: 'pdf' | Format
   /** One line that is always in view. The file size when left out. */
   summary?: string
+  /** Something that didn't work out as asked. Always in view too. */
+  warning?: ReactNode
   note?: ReactNode
   /** The result opens only with this, so it can't go to another tool as it is. */
   password?: string
   /** The files inside, when `file` is a ZIP. */
   parts?: Part[]
+  /** Like `note`, for a single file from `parts`. */
+  partNote?: ReactNode
 }
 
-export interface Part {
-  name: string
-  file: Blob
-  pages: number
+export interface Part extends Pick<Result, 'name' | 'file' | 'format'> {
+  summary: string
   cover: ReactNode
+}
+
+/** Everything in here is packed already, so the ZIP only bundles it. */
+export async function zipFiles(parts: Pick<Part, 'name' | 'file' | 'format'>[]): Promise<Blob> {
+  const files: Record<string, Uint8Array> = {}
+  for (const { name, file, format } of parts) files[fileName(name, format)] = new Uint8Array(await file.arrayBuffer())
+  const packed = await new Promise<Uint8Array>((resolve, reject) =>
+    zip(files, { level: 0 }, (e, data) => (e ? reject(e) : resolve(data))),
+  )
+  return new Blob([packed as Uint8Array<ArrayBuffer>], { type: 'application/zip' })
 }
 
 export function useRun() {
   const [busy, setBusy] = useState<string>()
   const [error, setError] = useState<string>()
   const [result, setResult] = useState<Result>()
-  async function run(message: string, job: (say: (message: string) => void) => Promise<Result>) {
+  /** A job that needs to ask something first gives no result. */
+  async function run(message: string, job: (say: (message: string) => void) => Promise<Result | undefined>) {
     setError(undefined)
     setBusy(message)
     try {
@@ -317,7 +334,7 @@ export function useRun() {
       setBusy(undefined)
     }
   }
-  return { run, busy, error, result, clear: () => setResult(undefined) }
+  return { run, busy, error, result, clear: () => setResult(undefined), show: setResult }
 }
 
 export const unlockedNote = 'File aslinya pakai password, tapi hasil ini nggak. Kunci lagi lewat tool Password kalau perlu.'

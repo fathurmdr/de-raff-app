@@ -1,11 +1,9 @@
-import { zip } from 'fflate'
 import { Check } from 'lucide-react'
 import { useState } from 'react'
-import { fileName } from '../../lib/pdf'
 import type { OpenPdf } from '../../pdf/open'
 import { arrange } from '../../pdf/tools'
 import { Busy } from '../common'
-import { Options, PageThumb, PickPdf, Problem, unlockedNote, useRun, useSinglePdf, type Part } from './parts'
+import { fileSize, Options, PageThumb, PickPdf, Problem, unlockedNote, useRun, useSinglePdf, zipFiles, type Part } from './parts'
 import { ResultView } from './ResultView'
 
 export function SplitTool() {
@@ -36,27 +34,20 @@ function Split({ pdf }: { pdf: OpenPdf }) {
 
   const cut = () =>
     run('Memecah PDF', async (say) => {
-      const files: Record<string, Uint8Array> = {}
       const made: Part[] = []
       for (let i = 0; i < parts; i++) {
         say(`Bagian ${i + 1} dari ${parts}`)
         const pages = Array.from({ length: Math.min(every, pdf.pageCount - i * every) }, (_, k) => i * every + k)
-        const part = await arrange([pdf.file], pages.map((page) => ({ file: 0, page })))
+        const file = await arrange([pdf.file], pages.map((page) => ({ file: 0, page })))
         const number = String(i + 1).padStart(String(parts).length, '0')
-        const name = `${pdf.name.slice(0, 80)} ${number}`
-        files[fileName(name)] = new Uint8Array(await part.arrayBuffer())
-        made.push({ name, file: part, pages: pages.length, cover: <PageThumb pdf={pdf} index={pages[0]} /> })
+        made.push({
+          name: `${pdf.name.slice(0, 80)} ${number}`,
+          file,
+          summary: `${pages.length} halaman, ${fileSize(file.size)}`,
+          cover: <PageThumb pdf={pdf} index={pages[0]} />,
+        })
       }
-      const packed = await new Promise<Uint8Array>((resolve, reject) =>
-        // PDFs are packed already, so the zip only bundles them.
-        zip(files, { level: 0 }, (e, data) => (e ? reject(e) : resolve(data))),
-      )
-      return {
-        name: `${pdf.name} pecahan`,
-        file: new Blob([packed as Uint8Array<ArrayBuffer>]),
-        parts: made,
-        note,
-      }
+      return { name: `${pdf.name} pecahan`, file: await zipFiles(made), parts: made, note, partNote: note }
     })
 
   return (
