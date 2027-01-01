@@ -14,15 +14,21 @@ export interface Edit {
   rotation: Rotation
   filter: Look
   adjust: Adjust
+  /** Take the grain out before the filter. */
+  smooth: boolean
 }
 
-export async function renderPage(key: string, photo: Blob, edit: Edit) {
-  const enhanced = edit.filter === 'ai' ? await enhancePage(key, photo, edit) : undefined
-  const draw = (maxSide: number) => render({ key, photo, ...edit, enhanced, maxSide })
+type Shape = Pick<Edit, 'corners' | 'rotation' | 'smooth'>
+
+export async function renderPage(key: string, photo: Blob, { smooth, ...edit }: Edit) {
+  const smoothed = smooth ? await smoothPage(key, photo, edit.corners) : undefined
+  const enhanced = edit.filter === 'ai' ? await enhancePage(key, photo, { ...edit, smooth }) : undefined
+  const draw = (maxSide: number) => render({ key, photo, ...edit, smoothed, enhanced, maxSide })
   const thumb = await draw(THUMB_SIDE)
   const page = await draw(PAGE_SIDE)
   return {
     ...edit,
+    smoothed,
     enhanced: isAdjusted(edit.adjust) ? enhanced : undefined,
     result: page.blob,
     thumb: thumb.blob,
@@ -31,28 +37,67 @@ export async function renderPage(key: string, photo: Blob, edit: Edit) {
   }
 }
 
+// The last result of each model is kept, so saving after a preview is instant.
 let lastEnhanced: { key: string; blob: Blob } | null = null
-const enhancedKey = (key: string, { corners, rotation }: Pick<Edit, 'corners' | 'rotation'>) =>
-  JSON.stringify([key, corners, rotation])
+let lastSmoothed: { key: string; blob: Blob } | null = null
+const enhancedKey = (key: string, { corners, rotation, smooth }: Shape) =>
+  JSON.stringify([key, corners, rotation, smooth])
+/** Rotation is left out: turning the page does not make the model run again. */
+const smoothedKey = (key: string, corners: Quad) => JSON.stringify([key, corners])
 
-/** Reuses the saved AI result when a page is opened again, so the model need not run. */
-export function rememberEnhanced(page: Page) {
-  if (page.filter === 'ai') lastEnhanced = { key: enhancedKey(page.id, page), blob: page.enhanced ?? page.result }
+/** Reuses the saved results when a page is opened again, so the models need not run. */
+export function rememberModels(page: Page) {
+  if (page.smoothed) lastSmoothed = { key: smoothedKey(page.id, page.corners), blob: page.smoothed }
+  if (page.filter === 'ai') {
+    const key = enhancedKey(page.id, { ...page, smooth: !!page.smoothed })
+    lastEnhanced = { key, blob: page.enhanced ?? page.result }
+  }
 }
 
-/** Full size AI version of a page. The last one is kept, so saving after a preview is instant. */
+/** Full size AI version of a page. */
 export async function enhancePage(
   key: string,
   photo: Blob,
-  { corners, rotation }: Pick<Edit, 'corners' | 'rotation'>,
+  shape: Shape,
   onProgress?: (progress: Progress) => void,
 ): Promise<Blob> {
-  const id = enhancedKey(key, { corners, rotation })
+  const id = enhancedKey(key, shape)
   if (lastEnhanced?.key === id) return lastEnhanced.blob
   onProgress?.({ stage: 'start', fraction: 0 })
-  const flat = await render({ key, photo, corners, rotation, filter: 'original', maxSide: PAGE_SIDE, quality: 0.95 })
-  const blob = await enhance(flat.blob, onProgress)
+  const { corners, rotation } = shape
+  const smoothed = shape.smooth ? await smoothPage(key, photo, corners) : undefined
+  const flat = await render({
+    key,
+    photo,
+    corners,
+    rotation,
+    smoothed,
+    filter: 'original',
+    maxSide: PAGE_SIDE,
+    quality: 0.95,
+  })
+  const blob = await enhance('ai', flat.blob, onProgress)
   lastEnhanced = { key: id, blob }
+  return blob
+}
+
+/** The smoothed page when it is there already, without running the model. */
+export const knownSmooth = (key: string, corners: Quad): Blob | undefined =>
+  lastSmoothed?.key === smoothedKey(key, corners) ? lastSmoothed.blob : undefined
+
+/** Full size page without grain, before any filter and at rotation 0. */
+export async function smoothPage(
+  key: string,
+  photo: Blob,
+  corners: Quad,
+  onProgress?: (progress: Progress) => void,
+): Promise<Blob> {
+  const known = knownSmooth(key, corners)
+  if (known) return known
+  onProgress?.({ stage: 'start', fraction: 0 })
+  const flat = await render({ key, photo, corners, rotation: 0, filter: 'original', maxSide: PAGE_SIDE, quality: 0.95 })
+  const blob = await enhance('smooth', flat.blob, onProgress)
+  lastSmoothed = { key: smoothedKey(key, corners), blob }
   return blob
 }
 
@@ -67,6 +112,7 @@ export async function createPage(photo: Blob, docId?: string): Promise<Page> {
     // On a card the background and the portrait matter, so don't bleach it like paper.
     filter: isCardShape(shape.width, shape.height) ? 'color' : 'auto',
     adjust: NO_ADJUST,
+    smooth: false,
   })
   return addPage({ id, photo, ...rendered }, docId)
 }
