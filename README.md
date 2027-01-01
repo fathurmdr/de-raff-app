@@ -43,7 +43,9 @@ pakai preview deployment Vercel.
 
 Bagian app yang lain nggak perlu diubah. Model lama di HP pengguna kehapus sendiri.
 
-## Lisensi pihak ketiga
+## Lisensi
+
+De Raff open source dengan lisensi [MIT](LICENSE).
 
 Model AI: [GCDRNet](https://github.com/ZZZHANG-jx/GCDRNet), lisensi MIT, lihat
 `src/enhance/models/gcdrnet/LICENSE.txt`.

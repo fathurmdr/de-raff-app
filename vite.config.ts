@@ -20,7 +20,7 @@ export default defineConfig({
       workbox: { globPatterns: ['**/*.{js,mjs,css,html,svg,png,woff2}'] },
       manifest: {
         id: '/',
-        name: 'De Raff',
+        name: 'De Raff: Scan & PDF',
         short_name: 'De Raff',
         description: 'Scan dokumen jadi PDF, langsung di HP kamu.',
         lang: 'id',
