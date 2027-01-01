@@ -4,12 +4,16 @@ import { useSyncExternalStore } from 'react'
 const MIN_GAP = 5_000
 const WHILE_OPEN = 5 * 60_000
 
-/** `latest` and `failed` are only used for a check the user asked for. */
-export type UpdateStatus = 'idle' | 'checking' | 'downloading' | 'ready' | 'latest' | 'failed'
+export type UpdateStatus = 'idle' | 'checking' | 'downloading' | 'ready'
+/** What a check found out. */
+export type Found = 'latest' | 'downloading' | 'ready' | 'failed'
 
 let status: UpdateStatus = 'idle'
 let registration: ServiceWorkerRegistration | undefined
 let lastCheck = 0
+/** The new version, and the one the user said no to for now. */
+let found: ServiceWorker | undefined
+let dismissed: ServiceWorker | undefined
 const listeners = new Set<() => void>()
 
 function set(next: UpdateStatus) {
@@ -26,33 +30,78 @@ function look() {
     set('downloading')
     installing.addEventListener('statechange', () => {
       if (installing.state === 'installed') look()
-      else if (installing.state === 'redundant' && status === 'downloading') set('failed')
+      else if (installing.state === 'redundant' && status === 'downloading') set('idle')
     })
-  } else if (waiting) set('ready')
-}
-
-/** Looks for a new version. Quiet unless the user asked for it. */
-export async function checkForUpdate(asked = false) {
-  if (!registration || (!asked && Date.now() - lastCheck < MIN_GAP)) return
-  lastCheck = Date.now()
-  if (asked && status !== 'ready') set('checking')
-  try {
-    await registration.update()
-    look()
-    if (status === 'checking') set('latest')
-  } catch {
-    // Offline, most likely. The next check will do.
-    if (status === 'checking') set('failed')
+  } else if (waiting) {
+    found = waiting
+    set('ready')
   }
 }
 
-/** Switches to the version that is waiting, and reloads. */
-function apply() {
+/** Looks for a new version, unless that was done only just now. */
+async function checkQuietly() {
+  if (!registration || Date.now() - lastCheck < MIN_GAP) return
+  lastCheck = Date.now()
+  // Fails when offline. The next check will do.
+  await registration.update().then(look, () => {})
+}
+
+/** Looks for a new version because the user asked. Brings back a notice that was closed. */
+export async function checkForUpdate(): Promise<Found> {
+  dismissed = undefined
+  if (!registration) return 'failed'
+  lastCheck = Date.now()
+  set(status === 'idle' ? 'checking' : status)
+  try {
+    await registration.update()
+    look()
+  } catch {
+    // A version that was found earlier can still be installed.
+    look()
+    if (status === 'checking') {
+      set('idle')
+      return 'failed'
+    }
+  }
+  if (status === 'checking') set('idle')
+  return status === 'downloading' || status === 'ready' ? status : 'latest'
+}
+
+/** Closes the notice until the next start, a newer version, or a check by hand. */
+export function dismissUpdate() {
+  dismissed = found
+  set(status)
+}
+
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
+/** Switches to the version that is waiting, and reloads. Returns when that did not work out. */
+async function apply() {
   const waiting = registration?.waiting
   // Another tab may have switched already. Then all that is left is to reload.
   if (!waiting) return location.reload()
-  waiting.addEventListener('statechange', () => waiting.state === 'activated' && location.reload())
+  const reload = () => waiting.state === 'activated' && location.reload()
+  waiting.addEventListener('statechange', reload)
   waiting.postMessage({ type: 'SKIP_WAITING' })
+  await pause(5000)
+  // The browser may still switch minutes from now. By then a reload would cut off a scan.
+  if (waiting.state === 'installed') waiting.removeEventListener('statechange', reload)
+  look()
+}
+
+/** Switches right after the app is opened, unless the user is already doing something. */
+async function applyAtStart() {
+  let touched = false
+  const touch = () => (touched = true)
+  addEventListener('pointerdown', touch, { once: true })
+  addEventListener('keydown', touch, { once: true })
+  // While the old version is still serving this page, the browser puts the switch off for minutes.
+  if (document.readyState !== 'complete') {
+    await new Promise((resolve) => addEventListener('load', resolve, { once: true }))
+  }
+  await pause(1000)
+  if (touched) look()
+  else await apply()
 }
 
 /**
@@ -65,15 +114,15 @@ export function startUpdates() {
   navigator.serviceWorker.register('/sw.js').then((r) => {
     registration = r
     lastCheck = Date.now()
-    // Downloaded earlier, and the app has only just opened: nothing to interrupt yet.
-    if (r.waiting && r.active) return apply()
     r.addEventListener('updatefound', look)
+    // Downloaded earlier, and the app has only just opened: nothing to interrupt yet.
+    if (r.waiting && r.active) return void applyAtStart()
     look()
   }, console.error)
 
   // Phones bring an app back from the background without loading it again, sometimes for
   // days, and the browser only checks on a load. So check whenever it comes back.
-  const check = () => document.visibilityState === 'visible' && void checkForUpdate()
+  const check = () => document.visibilityState === 'visible' && void checkQuietly()
   document.addEventListener('visibilitychange', check)
   addEventListener('focus', check)
   addEventListener('pageshow', check)
@@ -86,7 +135,10 @@ const subscribe = (listener: () => void) => {
   return () => listeners.delete(listener)
 }
 
+const isOffered = () => status === 'ready' && found !== dismissed
+
 export function useUpdate() {
   const current = useSyncExternalStore(subscribe, () => status)
-  return { status: current, ready: current === 'ready', apply }
+  const ready = useSyncExternalStore(subscribe, isOffered)
+  return { status: current, ready, apply }
 }

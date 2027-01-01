@@ -1,12 +1,15 @@
 import { execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 
-/** The commit this build is made from, shown in the app so a tester can tell which version is open. */
-export function version(): { commit: string; date: string } {
+/** The version in package.json, and the commit this build is made from. Raise it for every release. */
+export function version(): { name: string; commit: string } {
+  const { version: name } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as {
+    version: string
+  }
   try {
-    const [commit, date] = execFileSync('git', ['log', '-1', '--format=%h %cI'], { encoding: 'utf8' }).trim().split(' ')
-    return { commit, date }
+    return { name, commit: execFileSync('git', ['rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).trim() }
   } catch {
     // Built from a copy without git history.
-    return { commit: 'lokal', date: new Date().toISOString() }
+    return { name, commit: 'lokal' }
   }
 }
