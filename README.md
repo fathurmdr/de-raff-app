@@ -9,7 +9,7 @@ Yang sudah ada, semuanya dari kamera atau galeri:
   lalu disimpan atau dibagikan sebagai PDF atau JPG per halaman.
 - **Scan QR dan barcode.** QR: link, Wi-Fi, QRIS, kontak, dan teks biasa. Barcode produk dan paket:
   nomornya bisa disalin.
-- **Ambil teks (OCR).** Arahin kotaknya ke teks, tekan, lalu pilih baris yang mau disalin. Buat tulisan
+- **Ambil teks (OCR).** Arahin kotaknya ke teks, tekan, lalu pilih kata yang mau disalin. Buat tulisan
   huruf Latin, termasuk bahasa Indonesia dan Inggris.
 
 PDF tools: gabung, pisah, atur halaman, kecilin, gambar ke PDF, tanda tangan, watermark, dan

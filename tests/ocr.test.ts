@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest'
 import type { Quad } from '../src/imaging/types'
 import { findBoxes } from '../src/ocr/boxes'
-import { toText } from '../src/ocr/layout'
+import { splitWords } from '../src/ocr/models/ppocrv6-tiny/engine'
+import { toRows, toText } from '../src/ocr/layout'
 
 /** A map with filled bars, each given as center, size and tilt in degrees. */
 function mapWith(bars: { x: number; y: number; w: number; h: number; tilt: number; chance?: number }[]) {
@@ -53,7 +54,18 @@ test.each([-10, 0, 10])('reading order on a page tilted by %i degrees', (tilt) =
     piece('TOTAL', 0, 91, tilt),
     piece('TOKO', 0, 0, tilt),
     piece('72.500', 400, 25, tilt),
-    piece('', 200, 50, tilt),
   ]
-  expect(toText(lines)).toBe('TOKO\nBeras 72.500\n\nTOTAL 165.750')
+  const rows = toRows(lines)
+  expect(toText(rows)).toBe('TOKO\nBeras 72.500\n\nTOTAL 165.750')
+  expect(toText(rows, (p) => p.text !== 'TOKO' && p.text !== 'TOTAL')).toBe('Beras 72.500\n\n165.750')
+  expect(toText(rows, (p) => p.text === 'TOKO' || p.text === 'TOTAL')).toBe('TOKO\nTOTAL')
+})
+
+test('splits a line into words that cover it', () => {
+  const seen = [...'ab cde'].map((letter, i) => ({ letter, at: (i + 0.5) / 6 }))
+  const words = splitWords(seen, [{ x: 0, y: 0 }, { x: 60, y: 6 }, { x: 60, y: 16 }, { x: 0, y: 10 }])
+  expect(words.map((w) => w.text)).toEqual(['ab', 'cde'])
+  expect(words[0].quad[1]).toEqual({ x: 25, y: 2.5 })
+  expect(words[1].quad[3]).toEqual({ x: 25, y: 12.5 })
+  expect(words[1].quad[1]).toEqual({ x: 60, y: 6 })
 })

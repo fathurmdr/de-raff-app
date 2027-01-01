@@ -1,11 +1,13 @@
 import { Copy, Images, RotateCcw, Share2 } from 'lucide-react'
-import { useEffect, useRef, useState, type PointerEvent, type RefObject } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Quad } from '../imaging/types'
 import { ocrDownloadSize, TextReader } from '../ocr'
-import { toText, type TextLine } from '../ocr/layout'
+import { toRows, toText } from '../ocr/layout'
+import type { Word } from '../ocr/model'
 import { back } from '../lib/router'
 import { CameraTop, useCamera, Viewfinder } from './camera'
 import { FileButton, Sheet, useCopy } from './common'
+import { Marks, PickArea } from './PickArea'
 
 /** Small frames while aiming, for speed. The picture that is read is larger, for small print. */
 const LIVE_SIDE = 480
@@ -22,7 +24,7 @@ interface Shot {
 
 /**
  * Point the frame at some text, tap, and copy. The picture freezes in place and the text
- * in it can be picked line by line. Nothing is saved.
+ * in it can be picked word by word. Nothing is saved.
  */
 export function TextScreen() {
   const camera = useCamera({ width: 2560, height: 1440 })
@@ -167,33 +169,21 @@ export function TextScreen() {
   )
 }
 
-const points = (quad: Quad) => quad.map((p) => `${p.x * 1000},${p.y * 1000}`).join(' ')
-
-function Marks({ quads }: { quads: Quad[] }) {
-  return (
-    <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden>
-      {quads.map((quad, i) => (
-        <polygon key={i} points={points(quad)} />
-      ))}
-    </svg>
-  )
+interface Piece extends Word {
+  /** Position in reading order. */
+  order: number
 }
 
+/** The frozen picture with its text on top, and below it the text that gets copied. */
 function Result({ shot, reader, onRetake }: { shot: Shot; reader: TextReader; onRetake: () => void }) {
   const { canvas, photo } = shot
-  /** `text` is missing for lines that are still being read. */
-  const [lines, setLines] = useState<{ quad: Quad; text?: string }[]>()
+  /** `words` is missing for lines that are still being read. */
+  const [lines, setLines] = useState<{ quad: Quad; words?: Word[] }[]>([])
   const [done, setDone] = useState(false)
   const [failed, setFailed] = useState(false)
   const [picked, setPicked] = useState<ReadonlySet<number>>(new Set())
   const [edited, setEdited] = useState<string>()
   const { copied, copy } = useCopy()
-  const holder = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    holder.current?.prepend(canvas)
-    return () => canvas.remove()
-  }, [canvas])
 
   useEffect(() => {
     let stopped = false
@@ -201,7 +191,7 @@ function Result({ shot, reader, onRetake }: { shot: Shot; reader: TextReader; on
       .ask({ type: 'read', image: pixels(canvas), maxSide: photo ? PHOTO_SIDE : READ_SIDE }, (a) => {
         if (stopped) return
         if (a.type === 'found') setLines(a.quads.map((quad) => ({ quad })))
-        if (a.type === 'text') setLines((all) => all?.map((l, i) => (i === a.index ? { ...l, text: a.text } : l)))
+        if (a.type === 'words') setLines((all) => all.map((l, i) => (i === a.index ? { ...l, words: a.words } : l)))
       })
       .then(
         () => !stopped && setDone(true),
@@ -215,57 +205,49 @@ function Result({ shot, reader, onRetake }: { shot: Shot; reader: TextReader; on
     }
   }, [canvas, photo, reader])
 
-  const readable = (lines ?? []).flatMap(({ quad, text }, i): (TextLine & { i: number })[] =>
-    text ? [{ i, text, quad: quad.map((p) => ({ x: p.x * canvas.width, y: p.y * canvas.height })) as Quad }] : [],
-  )
-  const text = edited ?? toText(picked.size ? readable.filter((l) => picked.has(l.i)) : readable)
+  const rows = useMemo(() => {
+    const inPixels = lines
+      .filter((l) => l.words?.length)
+      .map((l) => ({ ...l, quad: l.quad.map((p) => ({ x: p.x * canvas.width, y: p.y * canvas.height })) as Quad }))
+    let order = 0
+    return toRows(inPixels).map(({ row, gap }) => ({
+      gap,
+      row: row.flatMap((line) => line.words!.map((w): Piece => ({ ...w, order: order++ }))),
+    }))
+  }, [lines, canvas])
+  const pieces = useMemo(() => rows.flatMap((r) => r.row), [rows])
 
-  const pick = usePick(holder, (i, on) => {
+  function pick(next: ReadonlySet<number>) {
     setEdited(undefined)
-    setPicked((old) => {
-      const next = new Set(old)
-      if (on) next.add(i)
-      else next.delete(i)
-      return next
-    })
-  }, picked)
+    setPicked(next)
+  }
+
+  const text = edited ?? toText(rows, picked.size ? (w) => picked.has(w.order) : undefined)
+  const waiting = lines.filter((l) => !l.words).map((l) => l.quad)
 
   return (
     <>
       <div className={photo ? 'lens-shot photo' : 'lens-shot'}>
-        <div
-          ref={holder}
-          className="lens-picture"
-          style={{ aspectRatio: `${canvas.width} / ${canvas.height}`, '--ratio': canvas.width / canvas.height } as object}
-        >
-          <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" {...pick}>
-            {lines?.map(({ quad, text: t }, i) =>
-              t === '' ? null : (
-                <polygon
-                  key={i}
-                  data-line={i}
-                  className={t === undefined ? 'waiting' : picked.size && !picked.has(i) ? 'off' : ''}
-                  points={points(quad)}
-                />
-              ),
-            )}
-          </svg>
-        </div>
+        {/* While reading, words still change places, so picking starts after that. */}
+        <PickArea canvas={canvas} pieces={pieces} waiting={waiting} picked={picked} onPick={done ? pick : undefined} />
       </div>
       <section className="lens-panel" aria-label="Hasil">
         {failed ? (
           <p role="alert">Teksnya gagal dibaca. Coba foto lagi.</p>
-        ) : done && !readable.length ? (
+        ) : done && !pieces.length ? (
           <p role="status">Nggak ada teks yang kebaca. Coba lebih dekat, atau cari tempat yang lebih terang.</p>
         ) : (
           <>
-            <p className="quiet" role="status">
-              {!done
-                ? 'Membaca teks'
-                : picked.size
-                  ? `${picked.size} bagian dipilih`
-                  : 'Tap atau geser di foto buat milih sebagian'}
-            </p>
+            <div className="lens-status">
+              <p className="quiet" role="status">
+                {!done ? 'Membaca teks' : picked.size ? `${picked.size} kata dipilih` : 'Tap kata, atau geser buat blok teks'}
+              </p>
+              {picked.size > 0 && (
+                <button className="pill" onClick={() => pick(new Set())}>
+                  Batal pilih
+                </button>
+              )}
+            </div>
             <textarea
               aria-label="Teks dari foto"
               value={text}
@@ -291,35 +273,6 @@ function Result({ shot, reader, onRetake }: { shot: Shot; reader: TextReader; on
       </section>
     </>
   )
-}
-
-/** Tap a line to pick it or let it go, or slide over several lines at once. */
-function usePick(
-  holder: RefObject<HTMLDivElement | null>,
-  set: (line: number, on: boolean) => void,
-  picked: ReadonlySet<number>,
-) {
-  const drag = useRef<{ on: boolean; seen: Set<number> } | null>(null)
-  const lineAt = (e: PointerEvent) => {
-    const target = document.elementFromPoint(e.clientX, e.clientY)
-    const line = holder.current?.contains(target) ? target?.getAttribute('data-line') : null
-    return line == null ? undefined : Number(line)
-  }
-  const visit = (line: number | undefined) => {
-    if (line === undefined || !drag.current || drag.current.seen.has(line)) return
-    drag.current.seen.add(line)
-    set(line, drag.current.on)
-  }
-  return {
-    onPointerDown: (e: PointerEvent) => {
-      const line = lineAt(e)
-      drag.current = { on: line === undefined || !picked.has(line), seen: new Set() }
-      visit(line)
-    },
-    onPointerMove: (e: PointerEvent) => visit(lineAt(e)),
-    onPointerUp: () => void (drag.current = null),
-    onPointerCancel: () => void (drag.current = null),
-  }
 }
 
 /** Cuts out the part of the video that shows inside the frame. */

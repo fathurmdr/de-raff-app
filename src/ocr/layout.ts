@@ -1,16 +1,17 @@
 import { distance } from '../imaging/geometry'
 import type { Quad } from '../imaging/types'
 
-export interface TextLine {
-  quad: Quad
-  text: string
+/** One line on the page. `gap` means there is an empty line above it. */
+export interface Row<T> {
+  row: T[]
+  gap: boolean
 }
 
 /**
  * Puts pieces of text in reading order. Pieces next to each other share a line, and a
  * larger gap becomes an empty line. Works for a tilted photo too. Quads are in pixels.
  */
-export function toRows<T extends { quad: Quad }>(pieces: T[]): { row: T[]; gap: boolean }[] {
+export function toRows<T extends { quad: Quad }>(pieces: T[]): Row<T>[] {
   if (!pieces.length) return []
   const angles = pieces.map(({ quad: [a, b] }) => Math.atan2(b.y - a.y, b.x - a.x)).sort((a, b) => a - b)
   const angle = angles[angles.length >> 1]
@@ -43,7 +44,16 @@ export function toRows<T extends { quad: Quad }>(pieces: T[]): { row: T[]; gap: 
   })
 }
 
-export const toText = (lines: TextLine[]) =>
-  toRows(lines.filter((l) => l.text))
-    .map(({ row, gap }) => (gap ? '\n' : '') + row.map((l) => l.text).join(' '))
-    .join('\n')
+/** The text of the rows, or of only the picked pieces in them. */
+export function toText<T extends { text: string }>(rows: Row<T>[], picked: (piece: T) => boolean = () => true): string {
+  let text = ''
+  let before = -1
+  rows.forEach(({ row, gap }, i) => {
+    const line = row.filter(picked).map((p) => p.text).join(' ')
+    if (!line) return
+    if (text) text += gap && before === i - 1 ? '\n\n' : '\n'
+    text += line
+    before = i
+  })
+  return text
+}

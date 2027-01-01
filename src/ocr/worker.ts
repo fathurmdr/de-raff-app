@@ -31,8 +31,9 @@ async function handle(id: number, question: Question) {
   send(id, { type: 'found', quads: quads.map((q) => toFractions(q, image)) })
   if (question.type === 'read') {
     for (const [index, quad] of quads.entries()) {
-      const { text, score } = await engine.read(image, quad)
-      send(id, { type: 'text', index, text: score < MIN_SCORE ? '' : text })
+      const { words, score } = await engine.read(image, quad)
+      const sure = score < MIN_SCORE ? [] : words
+      send(id, { type: 'words', index, words: sure.map((w) => ({ ...w, quad: toFractions(w.quad, image) })) })
     }
   }
   send(id, { type: 'done' })

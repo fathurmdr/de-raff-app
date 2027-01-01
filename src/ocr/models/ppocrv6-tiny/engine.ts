@@ -1,8 +1,8 @@
 import type * as Ort from 'onnxruntime-web/wasm'
 import { distance } from '../../../imaging/geometry'
-import type { Quad, Raster } from '../../../imaging/types'
+import type { Point, Quad, Raster } from '../../../imaging/types'
 import { findBoxes } from '../../boxes'
-import type { OcrEngine } from '../../model'
+import type { OcrEngine, Word } from '../../model'
 
 const LINE_HEIGHT = 48
 const MIN_WIDTH = 320
@@ -49,9 +49,9 @@ export async function createEngine(
     const width = Math.max(MIN_WIDTH, content)
     const { values, dims } = await run(reader, lineInput(image, quad, content, width), [1, 3, LINE_HEIGHT, width])
     const classes = dims[2]
-    let text = ''
+    /** Each letter with where it was seen, as a share of the line. */
+    const seen: { letter: string; at: number }[] = []
     let sum = 0
-    let count = 0
     let previous = 0
     for (let step = 0; step < dims[1]; step++) {
       let best = 0
@@ -64,13 +64,12 @@ export async function createEngine(
         }
       }
       if (best && best !== previous) {
-        text += letters[best]
+        seen.push({ letter: letters[best], at: Math.min(1, ((step + 0.5) * width) / dims[1] / content) })
         sum += chance
-        count++
       }
       previous = best
     }
-    return { text: text.trim(), score: count ? sum / count : 0 }
+    return { words: splitWords(seen, quad), score: seen.length ? sum / seen.length : 0 }
   }
 
   return {
@@ -93,6 +92,29 @@ export async function createEngine(
       return left.score > right.score ? left : right
     },
   }
+}
+
+/** Cuts a line at its spaces, and works out which part of the line each word covers. */
+export function splitWords(seen: { letter: string; at: number }[], [tl, tr, br, bl]: Quad): Word[] {
+  const words: { text: string; from: number; to: number }[] = []
+  let text = ''
+  let from = 0
+  const close = (to: number) => {
+    if (text) words.push({ text, from, to })
+    text = ''
+  }
+  for (const { letter, at } of seen) {
+    if (letter === ' ') {
+      close(at)
+      from = at
+    } else text += letter
+  }
+  close(1)
+  const between = (a: Point, b: Point, t: number) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t })
+  return words.map((w) => ({
+    text: w.text,
+    quad: [between(tl, tr, w.from), between(tl, tr, w.to), between(bl, br, w.to), between(bl, br, w.from)],
+  }))
 }
 
 /** The whole picture at w x h, averaging when it gets smaller so thin letters survive. */
