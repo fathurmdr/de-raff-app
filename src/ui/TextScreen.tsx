@@ -1,4 +1,4 @@
-import { Copy, Images, RotateCcw, Share2 } from 'lucide-react'
+import { Copy, Images, RotateCcw, TextSelect } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Quad } from '../imaging/types'
 import { ocrDownloadSize, TextReader } from '../ocr'
@@ -8,29 +8,25 @@ import { back } from '../lib/router'
 import { CameraTop, useCamera, Viewfinder } from './camera'
 import { FileButton, Sheet, useCopy } from './common'
 import { Drawer } from './Drawer'
-import { Marks, PickArea } from './PickArea'
+import { Marks, PickArea, type Range } from './PickArea'
 
 /** Small frames while aiming, for speed. The picture that is read is larger, for small print. */
-const LIVE_SIDE = 480
-const READ_SIDE = 960
-const PHOTO_SIDE = 1280
+const LIVE_SIDE = 640
+const READ_SIDE = 1600
 const MAX_PHOTO = 2600
 
 interface Shot {
   id: number
   canvas: HTMLCanvasElement
-  /** From the gallery: shown whole. From the camera: exactly what was in the frame. */
-  photo: boolean
 }
 
 /**
- * Point the frame at some text, tap, and copy. The picture freezes in place and the text
- * in it can be picked word by word. Nothing is saved.
+ * Point at some text, tap, and copy it right on the picture. Everything in view is read.
+ * Nothing is saved.
  */
 export function TextScreen() {
   const camera = useCamera({ width: 2560, height: 1440 })
   const { videoRef, size, blocked } = camera
-  const frameRef = useRef<HTMLDivElement>(null)
   const reader = useRef<TextReader>(null)
   const [download, setDownload] = useState<{ bytes: number; accepted: boolean }>()
   const [fraction, setFraction] = useState(0)
@@ -70,7 +66,7 @@ export function TextScreen() {
     let stopped = false
     let timer: ReturnType<typeof setTimeout>
     const tick = async () => {
-      const frame = grab(videoRef.current, frameRef.current, LIVE_SIDE)
+      const frame = grab(videoRef.current, LIVE_SIDE)
       if (frame) {
         await reader.current
           ?.ask({ type: 'find', image: pixels(frame), maxSide: LIVE_SIDE }, (a) => {
@@ -89,11 +85,11 @@ export function TextScreen() {
   }, [aiming, videoRef])
 
   function shoot() {
-    const canvas = grab(videoRef.current, frameRef.current, MAX_PHOTO)
+    const canvas = grab(videoRef.current, MAX_PHOTO)
     if (!canvas) return
     videoRef.current?.pause()
     navigator.vibrate?.(20)
-    setShot({ id: Date.now(), canvas, photo: false })
+    setShot({ id: Date.now(), canvas })
   }
 
   async function openPhoto([file]: File[]) {
@@ -104,7 +100,7 @@ export function TextScreen() {
       const canvas = draw(bitmap, 0, 0, bitmap.width, bitmap.height, MAX_PHOTO)
       bitmap.close()
       videoRef.current?.pause()
-      setShot({ id: Date.now(), canvas, photo: true })
+      setShot({ id: Date.now(), canvas })
     } catch (e) {
       console.error(e)
       setMessage('Foto nggak bisa dibuka. Coba pakai JPG atau PNG.')
@@ -124,7 +120,7 @@ export function TextScreen() {
       : ready
         ? found.length
           ? 'Teksnya ketemu, tekan tombolnya'
-          : 'Pasin teksnya di kotak'
+          : 'Arahin ke teksnya'
         : fraction > 0 && fraction < 1
           ? `Download pembaca teks ${Math.round(fraction * 100)}%`
           : 'Nyiapin pembaca teks')
@@ -133,9 +129,7 @@ export function TextScreen() {
     <div className="screen dark camera lens">
       <CameraTop camera={camera} />
       <Viewfinder camera={camera} hint={shot ? '' : hint} onFiles={(f) => void openPhoto(f)}>
-        <div ref={frameRef} className="lens-frame">
-          {!shot && <Marks quads={found} />}
-        </div>
+        {!shot && <Marks quads={found} />}
       </Viewfinder>
       {shot && ready && reader.current ? (
         <Result key={shot.id} shot={shot} reader={reader.current} onRetake={retake} />
@@ -173,23 +167,24 @@ export function TextScreen() {
 interface Piece extends Word {
   /** Position in reading order. */
   order: number
+  line: number
 }
 
 /** The frozen picture with its text on top, and a card below it with the text that gets copied. */
 function Result({ shot, reader, onRetake }: { shot: Shot; reader: TextReader; onRetake: () => void }) {
-  const { canvas, photo } = shot
+  const { canvas } = shot
   /** `words` is missing for lines that are still being read. */
   const [lines, setLines] = useState<{ quad: Quad; words?: Word[] }[]>([])
   const [done, setDone] = useState(false)
   const [failed, setFailed] = useState(false)
-  const [picked, setPicked] = useState<ReadonlySet<number>>(new Set())
+  const [picked, setPicked] = useState<Range>()
   const [edited, setEdited] = useState<string>()
   const { copied, copy } = useCopy()
 
   useEffect(() => {
     let stopped = false
     reader
-      .ask({ type: 'read', image: pixels(canvas), maxSide: photo ? PHOTO_SIDE : READ_SIDE }, (a) => {
+      .ask({ type: 'read', image: pixels(canvas), maxSide: READ_SIDE }, (a) => {
         if (stopped) return
         if (a.type === 'found') setLines(a.quads.map((quad) => ({ quad })))
         if (a.type === 'words') setLines((all) => all.map((l, i) => (i === a.index ? { ...l, words: a.words } : l)))
@@ -204,49 +199,68 @@ function Result({ shot, reader, onRetake }: { shot: Shot; reader: TextReader; on
     return () => {
       stopped = true
     }
-  }, [canvas, photo, reader])
+  }, [canvas, reader])
 
   const rows = useMemo(() => {
     const inPixels = lines
+      .map((l, line) => ({ ...l, line }))
       .filter((l) => l.words?.length)
       .map((l) => ({ ...l, quad: l.quad.map((p) => ({ x: p.x * canvas.width, y: p.y * canvas.height })) as Quad }))
     let order = 0
     return toRows(inPixels).map(({ row, gap }) => ({
       gap,
-      row: row.flatMap((line) => line.words!.map((w): Piece => ({ ...w, order: order++ }))),
+      row: row.flatMap((line) => line.words!.map((w): Piece => ({ ...w, order: order++, line: line.line }))),
     }))
   }, [lines, canvas])
   const pieces = useMemo(() => rows.flatMap((r) => r.row), [rows])
 
-  function pick(next: ReadonlySet<number>) {
+  function pick(next?: Range) {
     setEdited(undefined)
     setPicked(next)
   }
 
-  const text = edited ?? toText(rows, picked.size ? (w) => picked.has(w.order) : undefined)
+  const text = edited ?? toText(rows, picked && ((w) => w.order >= picked.from && w.order <= picked.to))
   const waiting = lines.filter((l) => !l.words).map((l) => l.quad)
+  const read = lines.filter((l) => l.words?.length).map((l) => l.quad)
 
   const actions = (
     <>
       <button className="tool" onClick={onRetake}>
         <RotateCcw aria-hidden /> Ulang
       </button>
-      {text && 'share' in navigator && (
-        <button className="tool" onClick={() => void navigator.share({ text }).catch(() => {})}>
-          <Share2 aria-hidden /> Bagikan
-        </button>
-      )}
-      <button className="button primary grow" disabled={!text} onClick={() => void copy(text)}>
-        <Copy aria-hidden /> <span aria-live="polite">{copied ?? (picked.size ? 'Salin pilihan' : 'Salin semua')}</span>
+      <button
+        className="button grow"
+        disabled={!done || !pieces.length}
+        onClick={() => pick({ from: 0, to: pieces.length - 1 })}
+      >
+        <TextSelect aria-hidden /> Pilih semua
       </button>
+    </>
+  )
+  const menu = (
+    <>
+      <button onClick={() => void copy(text)}>
+        <span aria-live="polite">{copied ?? 'Salin'}</span>
+      </button>
+      {'share' in navigator && (
+        <button onClick={() => void navigator.share({ text }).catch(() => {})}>Bagikan</button>
+      )}
     </>
   )
 
   return (
     <>
-      <div className={photo ? 'lens-shot photo' : 'lens-shot'}>
+      <div className="lens-shot">
         {/* While reading, words still change places, so picking starts after that. */}
-        <PickArea canvas={canvas} pieces={pieces} waiting={waiting} picked={picked} onPick={done ? pick : undefined} />
+        <PickArea
+          canvas={canvas}
+          words={pieces}
+          lines={read}
+          waiting={waiting}
+          range={picked}
+          onRange={done ? pick : undefined}
+          menu={menu}
+        />
       </div>
       {failed || (done && !pieces.length) ? (
         <section className="drawer" aria-label="Hasil">
@@ -263,10 +277,10 @@ function Result({ shot, reader, onRetake }: { shot: Shot; reader: TextReader; on
           header={
             <>
               <p className="quiet" role="status">
-                {!done ? 'Membaca teks' : picked.size ? `${picked.size} kata dipilih` : 'Tap kata, atau geser buat blok teks'}
+                {!done ? 'Membaca teks' : picked ? `${picked.to - picked.from + 1} kata dipilih` : 'Tap teks di foto buat milih'}
               </p>
-              {picked.size > 0 && (
-                <button className="pill" onClick={() => pick(new Set())}>
+              {picked && (
+                <button className="pill" onClick={() => pick()}>
                   Batal pilih
                 </button>
               )}
@@ -280,22 +294,23 @@ function Result({ shot, reader, onRetake }: { shot: Shot; reader: TextReader; on
             onChange={(e) => setEdited(e.target.value)}
             spellCheck={false}
           />
+          <button className="button" disabled={!text} onClick={() => void copy(text)}>
+            <Copy aria-hidden /> <span aria-live="polite">{copied ?? 'Salin teks ini'}</span>
+          </button>
         </Drawer>
       )}
     </>
   )
 }
 
-/** Cuts out the part of the video that shows inside the frame. */
-function grab(video: HTMLVideoElement | null, frame: HTMLElement | null, maxSide: number) {
-  if (!video?.videoWidth || !frame) return null
-  const v = video.getBoundingClientRect()
-  const f = frame.getBoundingClientRect()
+/** The part of the video that is on the screen. */
+function grab(video: HTMLVideoElement | null, maxSide: number) {
+  if (!video?.videoWidth) return null
   // The video covers its box, so some of it falls outside.
-  const scale = Math.max(v.width / video.videoWidth, v.height / video.videoHeight)
-  const x = (f.left - v.left - (v.width - video.videoWidth * scale) / 2) / scale
-  const y = (f.top - v.top - (v.height - video.videoHeight * scale) / 2) / scale
-  return draw(video, x, y, f.width / scale, f.height / scale, maxSide)
+  const scale = Math.max(video.clientWidth / video.videoWidth, video.clientHeight / video.videoHeight)
+  const width = video.clientWidth / scale
+  const height = video.clientHeight / scale
+  return draw(video, (video.videoWidth - width) / 2, (video.videoHeight - height) / 2, width, height, maxSide)
 }
 
 function draw(source: CanvasImageSource, x: number, y: number, width: number, height: number, maxSide: number) {

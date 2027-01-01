@@ -744,10 +744,10 @@ a.button.primary {
 
 /* Text from the camera. The picture fills the screen and the controls float on top. */
 .lens {
-  --frame: min(100vw - 32px, 50dvh, 560px);
-  --frame-top: calc(68px + var(--safe-top));
   /* Height of the closed card with the result. */
   --card: calc(132px + var(--safe-bottom));
+  /* The colour phones use for picked text. */
+  --pick: #3b82f6;
   position: relative;
   overflow: hidden;
 }
@@ -765,11 +765,13 @@ a.button.primary {
 
 .lens .viewfinder video {
   object-fit: cover;
+  /* Slightly dimmed, so the marks show on white paper. */
+  opacity: 0.82;
 }
 
 .lens .viewfinder .hint {
-  bottom: auto;
-  top: calc(var(--frame-top) + var(--frame) + 16px);
+  top: auto;
+  bottom: calc(128px + var(--safe-bottom));
 }
 
 .lens .hint:empty {
@@ -780,115 +782,142 @@ a.button.primary {
   margin-top: auto;
 }
 
-.lens-frame {
+/* Keeps the white buttons readable on white paper. */
+.lens::before {
+  content: '';
   position: absolute;
-  left: 50%;
-  top: var(--frame-top);
-  width: var(--frame);
-  height: var(--frame);
-  translate: -50%;
-  border-radius: 20px;
-  /* Dims everything around the frame. */
-  box-shadow:
-    0 0 0 3px var(--marker),
-    0 0 0 200vmax #0d0e10a6;
+  inset: 0 0 auto;
+  z-index: 1;
+  height: calc(88px + var(--safe-top));
+  background: linear-gradient(#0d0e10b3, transparent);
+  pointer-events: none;
 }
 
-.lens-frame svg,
-.lens-shot svg {
+.lens .shutter-bar {
+  background: linear-gradient(transparent, #0d0e10b3);
+}
+
+.lens svg[viewBox='0 0 1000 1000'] {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
+  overflow: visible;
+  opacity: 0.38;
 }
 
+/* The stroke rounds the corners. Opacity is on the whole drawing, so overlaps don't show. */
 .lens polygon {
-  fill: #ffd60a47;
-  stroke: var(--marker);
-  stroke-width: 1.5;
+  fill: #fff;
+  stroke: #fff;
+  stroke-width: 5;
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
 }
 
-/* All the room above the closed card, so a zoomed picture can use it. */
-.lens-shot {
-  position: absolute;
-  inset: var(--frame-top) 0 var(--card);
-  container-type: size;
-}
-
-.lens-shot.photo {
-  background: var(--bg);
-  box-shadow: 0 0 0 200vmax var(--bg);
-}
-
-.pick-area {
-  display: grid;
-  justify-items: center;
-  align-items: start;
-  overflow: hidden;
-  width: 100%;
-  height: 100%;
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-  cursor: text;
-}
-
-.pick-picture {
-  position: relative;
-  /* Exactly where the frame was. */
-  width: var(--frame);
-}
-
-.photo .pick-area {
-  align-items: center;
-}
-
-.photo .pick-picture {
-  width: min(100cqw, 100cqh * var(--ratio));
-}
-
-.pick-picture canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
-.lens-shot:not(.photo) canvas {
-  border-radius: 20px;
-}
-
-.lens polygon.waiting {
-  fill: #ffd60a1f;
+.lens .pick-marks svg.waiting {
   animation: waiting 0.8s ease-in-out infinite alternate;
 }
 
-.lens polygon.word {
-  stroke: none;
-}
-
-.lens polygon.off {
-  fill: #ffd60a1f;
-  stroke: none;
-}
-
-/* Like a marker pen: the letters stay readable through it. */
-.lens polygon.picked {
-  fill: var(--marker);
-  stroke: var(--marker);
-  stroke-width: 1;
-  mix-blend-mode: multiply;
-}
-
-.lens svg:has(.picked) {
-  mix-blend-mode: multiply;
-}
-
 @keyframes waiting {
-  to {
-    fill: #ffd60a5c;
+  from {
+    opacity: 0.12;
   }
+}
+
+/* The photo is dimmed and its text lights up. The letters stay dark, also on white paper. */
+.pick-marks {
+  position: absolute;
+  background: #0d0e1052;
+  pointer-events: none;
+}
+
+.lens .pick-marks svg {
+  opacity: 0.9;
+  mix-blend-mode: overlay;
+}
+
+.lens .pick-marks svg.picked {
+  opacity: 1;
+  mix-blend-mode: multiply;
+}
+
+.lens svg.picked polygon {
+  fill: #a8c8ff;
+  stroke: #a8c8ff;
+}
+
+/* All the room above the closed card. */
+.lens-shot {
+  position: absolute;
+  inset: 0 0 var(--card);
+  background: var(--bg);
+  /* Goes on behind the round corners of the card. */
+  box-shadow: 0 40px 0 var(--bg);
+}
+
+.pick-area {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.pick-area canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+
+/* The drop is small, the part that can be touched is not. */
+.pick-handle {
+  position: absolute;
+  width: 48px;
+  height: 48px;
+  margin: -6px 0 0 -12px;
+}
+
+.pick-handle[data-end='from'] {
+  margin-left: -36px;
+}
+
+.pick-handle::before {
+  content: '';
+  position: absolute;
+  left: 12px;
+  top: 6px;
+  width: 24px;
+  height: 24px;
+  border-radius: 0 50% 50%;
+  background: var(--pick);
+}
+
+.pick-handle[data-end='from']::before {
+  border-radius: 50% 0 50% 50%;
+}
+
+.pick-menu {
+  position: absolute;
+  display: flex;
+  translate: -50%;
+  padding: 0 8px;
+  border-radius: 24px;
+  background: var(--surface);
+  box-shadow: 0 2px 12px #0006;
+}
+
+.pick-menu button {
+  min-height: 48px;
+  padding: 0 14px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
 }
 
 .drawer {
@@ -956,6 +985,9 @@ a.button.primary {
 }
 
 .drawer-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   height: 0;
   max-height: 46dvh;
   overflow: hidden;
@@ -967,9 +999,9 @@ a.button.primary {
 }
 
 .drawer textarea {
-  display: block;
+  flex: 1;
+  min-height: 0;
   width: 100%;
-  height: 100%;
   padding: 0;
   border: 0;
   background: none;
@@ -997,7 +1029,7 @@ a.button.primary {
   }
 
   .drawer,
-  .lens polygon.waiting {
+  .lens .pick-marks svg.waiting {
     animation: none;
   }
 }
