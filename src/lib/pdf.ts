@@ -40,9 +40,9 @@ export async function buildPdf(
   return new File([bytes as Uint8Array<ArrayBuffer>], fileName(name), { type: 'application/pdf' })
 }
 
-export function fileName(name: string) {
+export function fileName(name: string, extension = 'pdf') {
   const safe = name.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '-').trim().slice(0, 100)
-  return `${safe || 'Scan'}.pdf`
+  return `${safe || 'Scan'}.${extension}`
 }
 
 export function download(file: File) {

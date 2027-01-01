@@ -424,9 +424,27 @@ label:has(input:focus-visible) {
     0 2px 10px #0000001f;
 }
 
-.page-number {
+.page-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding-left: 8px;
   font-size: 0.875rem;
   color: var(--soft);
+}
+
+.page-save {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 8px;
+}
+
+.page-save svg {
+  width: 18px;
+  height: 18px;
 }
 
 .page-tools {
@@ -680,6 +698,65 @@ label:has(input:focus-visible) {
   box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--marker);
 }
 
+.tool[aria-pressed='true'] {
+  color: var(--marker);
+}
+
+.adjust {
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 8px 20px 0;
+}
+
+.adjust label {
+  display: grid;
+  grid-template-columns: 5.5em 1fr 2.5em;
+  align-items: center;
+  gap: 12px;
+  font-size: 0.9375rem;
+}
+
+.adjust input {
+  width: 100%;
+  height: 40px;
+  margin: 0;
+  accent-color: var(--marker);
+  touch-action: none;
+}
+
+.adjust output {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--soft);
+}
+
+.adjust-actions {
+  display: flex;
+  justify-content: space-between;
+  padding-top: 4px;
+}
+
+.adjust-actions .pill {
+  margin: 0;
+}
+
+/* Small phones: four tools and the save button have to share one row. */
+@media (max-width: 400px) {
+  .bar:has(.tool:nth-of-type(3)) {
+    gap: 2px;
+    padding-inline: 10px;
+  }
+
+  .bar:has(.tool:nth-of-type(3)) .tool {
+    min-width: 52px;
+  }
+
+  .bar:has(.tool:nth-of-type(3)) .button {
+    padding: 0 12px;
+  }
+}
+
 /* Bottom sheet */
 .sheet {
   width: 100%;
@@ -720,6 +797,10 @@ label:has(input:focus-visible) {
 
 .sheet-actions > * {
   flex: 1;
+}
+
+.sheet-actions .button {
+  padding: 0 12px;
 }
 
 .sheet-actions form .button {

@@ -4,7 +4,8 @@ Aplikasi dokumen gratis yang jalan penuh di browser. Dokumen nggak pernah keluar
 atau laptop kamu: nggak ada server, API, atau akun.
 
 Yang sudah ada: scan dokumen. Foto dari kamera atau galeri, tepi kertas dicari otomatis,
-dilurusin, dibersihin, lalu disimpan jadi PDF. Bisa di-install ke layar utama HP (PWA) dan
+dilurusin, dibersihin pakai filter yang bisa diatur, lalu disimpan atau dibagikan sebagai PDF
+atau JPG per halaman. Bisa di-install ke layar utama HP (PWA) dan
 jalan offline. PDF tools dan convert menyusul.
 
 ## Jalanin

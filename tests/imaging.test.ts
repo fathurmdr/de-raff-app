@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { detectDocument } from '../src/imaging/detect'
-import { filters } from '../src/imaging/enhance'
+import { applyAdjust, NO_ADJUST } from '../src/imaging/adjust'
+import { filters, isCardShape } from '../src/imaging/enhance'
 import { distance, estimateAspect, isConvex, rotateQuad } from '../src/imaging/geometry'
 import { createRaster, type Quad } from '../src/imaging/types'
 import { warp } from '../src/imaging/warp'
@@ -101,16 +102,68 @@ describe('filters', () => {
   }
 
   test.each(['auto', 'gray', 'bw'] as const)('%s: white paper and dark text, also in the shadow', async (id) => {
-    const out = await filters[id](page())
+    const out = await filters[id](page(), NO_ADJUST)
     const at = (x: number, y: number) => out.data[(y * 400 + x) * 4 + 1]
     for (const [x, y] of [[20, 20], [200, 100], [380, 380], [300, 200]]) expect(at(x, y)).toBeGreaterThan(245)
     for (const x of [53, 353]) expect(at(x, 203)).toBeLessThan(60)
   })
 
   test('auto keeps a large color block instead of bleaching it', async () => {
-    const out = await filters.auto(page())
+    const out = await filters.auto(page(), NO_ADJUST)
     const i = (320 * 400 + 100) * 4
     expect(out.data[i]).toBeGreaterThan(150)
     expect(out.data[i + 1]).toBeLessThan(90)
+  })
+})
+
+/** One flat color, as RGB. */
+function flat(rgb: number[], size = 200) {
+  const img = createRaster(size, size)
+  for (let i = 0; i < size * size; i++) img.data.set([...rgb, 255], i * 4)
+  return img
+}
+const firstPixel = (img: { data: Uint8ClampedArray }) => [...img.data.slice(0, 3)]
+
+test('color keeps a light blue card blue, and makes it brighter', () => {
+  const [r, g, b] = firstPixel(filters.color(flat([140, 170, 190]), NO_ADJUST))
+  expect(b).toBeGreaterThan(215)
+  expect(b - r).toBeGreaterThan(40)
+  expect(g).toBeLessThan(b)
+})
+
+test('recognizes the shape of an ID card, not of a page or a photo', () => {
+  expect([isCardShape(1396, 876), isCardShape(540, 856)]).toEqual([true, true])
+  expect([isCardShape(210, 297), isCardShape(3, 2), isCardShape(16, 9)]).toEqual([false, false, false])
+})
+
+describe('adjust', () => {
+  const plain = flat([100, 120, 140])
+  const filtered = flat([200, 220, 240])
+  const adjust = (change: object) => firstPixel(applyAdjust(plain, filtered, { ...NO_ADJUST, ...change }, false))
+
+  test('strength mixes the filter with the photo', () => {
+    expect(adjust({ strength: 0 })).toEqual([100, 120, 140])
+    expect(adjust({ strength: 0.5 })).toEqual([150, 170, 190])
+  })
+  test('brightness leaves pure white and black alone', () => {
+    for (const v of [0, 255]) {
+      const img = flat([v, v, v])
+      expect(firstPixel(applyAdjust(img, img, { ...NO_ADJUST, brightness: 0.7 }, false))).toEqual([v, v, v])
+    }
+    expect(adjust({ brightness: 0.5 })[0]).toBeGreaterThan(200)
+  })
+  test('no saturation, or a gray filter, gives equal channels', () => {
+    const mixed = applyAdjust(plain, flat([220, 220, 220]), { ...NO_ADJUST, strength: 0.5 }, true)
+    for (const rgb of [adjust({ saturation: -1 }), firstPixel(mixed)]) {
+      expect(Math.max(...rgb) - Math.min(...rgb)).toBeLessThanOrEqual(1)
+    }
+  })
+  test('text weight makes black and white text thicker', () => {
+    const page = flat([230, 230, 230])
+    // A faint stroke, in between ink and paper.
+    for (let y = 90; y < 96; y++) page.data.fill(165, (y * 200 + 90) * 4, (y * 200 + 110) * 4)
+    const ink = (weight: number) => filters.bw(page, { ...NO_ADJUST, weight }).data[(93 * 200 + 100) * 4]
+    expect(ink(1)).toBeLessThan(ink(0))
+    expect(ink(0)).toBeLessThan(ink(-1))
   })
 })
