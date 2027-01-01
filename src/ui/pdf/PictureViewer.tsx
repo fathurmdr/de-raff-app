@@ -1,13 +1,11 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import type { Point } from '../../imaging/types'
-import type { OpenPdf } from '../../pdf/open'
 import { BlobImage } from '../common'
-import { usePageImage } from './parts'
 
 /** A finger that moves less than this is a tap. */
 const SLOP = 8
-/** Dragging further than this turns the page. */
+/** Dragging further than this goes to the next picture. */
 const ENOUGH = 50
 const MAX_ZOOM = 6
 const TAP_ZOOM = 2.5
@@ -15,13 +13,12 @@ const DOUBLE_TAP_MS = 300
 
 const PLAIN = { zoom: 1, x: 0, y: 0 }
 
-/** One page at a time. Swipe to turn, pinch or double tap to zoom. */
-export function PageViewer({ of }: { of: OpenPdf | Blob }) {
-  const count = of instanceof Blob ? 1 : of.pageCount
+/** One picture at a time. Swipe for the next one, pinch or double tap to zoom. */
+export function PictureViewer({ pictures, page, onPage }: { pictures: Blob[]; page: number; onPage?: (page: number) => void }) {
+  const count = pictures.length
   const area = useRef<HTMLDivElement>(null)
-  const [page, setPage] = useState(0)
   const [view, setView] = useState(PLAIN)
-  /** How far a finger has dragged the page aside, or nothing when none does. */
+  /** How far a finger has dragged the picture aside, or nothing when none does. */
   const [aside, setAside] = useState<number>()
   const fingers = useRef(new Map<number, Point>())
   const press = useRef<{ start: Point; moved: boolean; pinched: boolean }>(undefined)
@@ -31,7 +28,7 @@ export function PageViewer({ of }: { of: OpenPdf | Blob }) {
   function turn(by: number) {
     const next = Math.min(last, Math.max(0, page + by))
     if (next === page) return
-    setPage(next)
+    onPage?.(next)
     setView(PLAIN)
   }
 
@@ -41,7 +38,7 @@ export function PageViewer({ of }: { of: OpenPdf | Blob }) {
     return { x: e.clientX - box.left - box.width / 2, y: e.clientY - box.top - box.height / 2 }
   }
 
-  /** Keeps the spot under the fingers under the fingers, and the page in view. */
+  /** Keeps the spot under the fingers under the fingers, and the picture in view. */
   function move(before: Point, after: Point, factor: number) {
     const { clientWidth, clientHeight } = area.current!
     const image = area.current!.querySelector<HTMLImageElement>('.leaf.current img')
@@ -92,7 +89,7 @@ export function PageViewer({ of }: { of: OpenPdf | Blob }) {
     } else if (view.zoom > 1) move(old, now, 1)
     else if (!p.pinched) {
       const dx = now.x - p.start.x
-      // Nothing comes after the last page, so it gives way only a little.
+      // Nothing comes after the last picture, so it gives way only a little.
       setAside((dx > 0 ? page === 0 : page === last) ? dx / 4 : dx)
     }
   }
@@ -147,11 +144,11 @@ export function PageViewer({ of }: { of: OpenPdf | Blob }) {
     <>
       <div
         ref={area}
-        className="viewer"
+        className="viewer swipe"
         role="group"
         tabIndex={0}
         aria-label={
-          last ? `Preview halaman ${page + 1} dari ${count}. Panah kiri dan kanan untuk ganti halaman, plus dan minus untuk zoom.` : 'Preview. Plus dan minus untuk zoom.'
+          last ? `Preview gambar ${page + 1} dari ${count}. Panah kiri dan kanan untuk ganti gambar, plus dan minus untuk zoom.` : 'Preview. Plus dan minus untuk zoom.'
         }
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
@@ -165,20 +162,20 @@ export function PageViewer({ of }: { of: OpenPdf | Blob }) {
         >
           {near.map((i) => (
             <Leaf key={i} index={i} view={i === page ? view : undefined}>
-              {of instanceof Blob ? <BlobImage blob={of} alt="" /> : <PdfPage pdf={of} index={i} close={i === page && view.zoom > 1.2} />}
+              <BlobImage blob={pictures[i]} alt="" />
             </Leaf>
           ))}
         </div>
       </div>
       {last > 0 && (
         <div className="pager">
-          <button className="icon-button" aria-label="Halaman sebelumnya" disabled={page === 0} onClick={() => turn(-1)}>
+          <button className="icon-button" aria-label="Gambar sebelumnya" disabled={page === 0} onClick={() => turn(-1)}>
             <ChevronLeft />
           </button>
           <span aria-live="polite">
-            Halaman {page + 1} dari {count}
+            Gambar {page + 1} dari {count}
           </span>
-          <button className="icon-button" aria-label="Halaman berikutnya" disabled={page === last} onClick={() => turn(1)}>
+          <button className="icon-button" aria-label="Gambar berikutnya" disabled={page === last} onClick={() => turn(1)}>
             <ChevronRight />
           </button>
         </div>
@@ -187,7 +184,7 @@ export function PageViewer({ of }: { of: OpenPdf | Blob }) {
   )
 }
 
-/** `view` is only there for the page in the middle. */
+/** `view` is only there for the picture in the middle. */
 function Leaf({ index, view, children }: { index: number; view?: typeof PLAIN; children: ReactNode }) {
   return (
     <div
@@ -203,11 +200,4 @@ function Leaf({ index, view, children }: { index: number; view?: typeof PLAIN; c
       {children}
     </div>
   )
-}
-
-/** Drawn again with more detail when it is zoomed in. */
-function PdfPage({ pdf, index, close }: { pdf: OpenPdf; index: number; close: boolean }) {
-  const plain = usePageImage(pdf, index, 1600)
-  const sharp = usePageImage(pdf, index, 3200, close)
-  return <BlobImage blob={close && sharp ? sharp : plain} alt="" />
 }

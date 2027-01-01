@@ -89,6 +89,15 @@ export const toBlob = (canvas: HTMLCanvasElement, type = 'image/jpeg', quality =
     canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Canvas kosong'))), type, quality),
   )
 
+/** Height over width of every page, as it is shown. */
+export const pageRatios = (pdf: OpenPdf) =>
+  Promise.all(
+    Array.from({ length: pdf.pageCount }, async (_, i) => {
+      const { width, height } = (await pdf.doc.getPage(i + 1)).getViewport({ scale: 1 })
+      return height / width
+    }),
+  )
+
 /** A picture of one page, `maxSide` pixels on its longest side. */
 export async function pageImage(pdf: OpenPdf, index: number, maxSide: number): Promise<Blob> {
   const page = await pdf.doc.getPage(index + 1)

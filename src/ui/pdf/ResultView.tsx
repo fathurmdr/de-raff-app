@@ -3,11 +3,12 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { fileName } from '../../lib/pdf'
 import { leaveLayers, useLayer } from '../../lib/router'
 import { MIME } from '../../pdf/pictures'
-import { closePdf, openPdf, type OpenPdf } from '../../pdf/open'
+import { closePdf, openPdf, pageRatios, type OpenPdf } from '../../pdf/open'
 import { Drawer } from '../Drawer'
 import { FileActions } from '../FileActions'
 import { handOver } from './carry'
-import { PageViewer } from './PageViewer'
+import { PictureViewer } from './PictureViewer'
+import { ScrollViewer } from './ScrollViewer'
 import { fileSize, type Part, type Result } from './parts'
 
 /** What a tool made, to look at first. Saving is in a card at the bottom that grows when asked. */
@@ -48,7 +49,15 @@ export function ResultView({
       )}
       {part && (
         <Layer level={2} title={part.name} result={{ ...part, note: result.partNote }} onClose={() => setPart(undefined)}>
-          <Preview result={part} />
+          {parts && part.format ? (
+            <PictureViewer
+              pictures={parts.map((p) => p.file)}
+              page={parts.indexOf(part)}
+              onPage={(page) => setPart(parts[page])}
+            />
+          ) : (
+            <Preview result={part} />
+          )}
         </Layer>
       )}
     </Layer>
@@ -102,7 +111,7 @@ function Layer(props: {
           {children}
         </div>
         {saving && <div className="result-shade" onClick={() => setSaving(false)} />}
-        <SaveCard result={result} open={saving} onOpen={setSaving} />
+        <SaveCard key={result.name} result={result} open={saving} onOpen={setSaving} />
       </div>
     </dialog>
   )
@@ -162,33 +171,34 @@ function SaveCard({ result, open, onOpen }: { result: Result; open: boolean; onO
 
 /** Opens the finished file itself, so what is shown is what gets saved. */
 function Preview({ result }: { result: Pick<Result, 'file' | 'name' | 'password' | 'format'> }) {
-  return (result.format ?? 'pdf') === 'pdf' ? <PdfPreview {...result} /> : <PageViewer of={result.file} />
+  return (result.format ?? 'pdf') === 'pdf' ? <PdfPreview {...result} /> : <PictureViewer pictures={[result.file]} page={0} />
 }
 
 function PdfPreview({ file, name, password }: Pick<Result, 'file' | 'name' | 'password'>) {
-  const [pdf, setPdf] = useState<OpenPdf>()
+  const [shown, setShown] = useState<{ pdf: OpenPdf; ratios: number[] }>()
   const [failed, setFailed] = useState(false)
   useEffect(() => {
     let stopped = false
     let opened: OpenPdf | undefined
     openPdf(file, name, password).then(
-      (made) => {
-        if (stopped) return closePdf(made)
-        opened = made
-        setPdf(made)
+      async (pdf) => {
+        if (stopped) return closePdf(pdf)
+        opened = pdf
+        const ratios = await pageRatios(pdf)
+        if (!stopped) setShown({ pdf, ratios })
       },
-      (e) => {
-        console.error(e)
-        if (!stopped) setFailed(true)
-      },
-    )
+    ).catch((e) => {
+      if (stopped) return
+      console.error(e)
+      setFailed(true)
+    })
     return () => {
       stopped = true
       if (opened) closePdf(opened)
     }
   }, [file, name, password])
 
-  if (pdf) return <PageViewer of={pdf} />
+  if (shown) return <ScrollViewer {...shown} />
   return (
     <div className="empty result-wait" role={failed ? 'alert' : 'status'}>
       {failed ? (
