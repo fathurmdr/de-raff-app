@@ -5,6 +5,7 @@ import react from '@vitejs/plugin-react'
 import { defaultClientConditions, defineConfig, type Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { OCR_CACHE } from './src/ocr/cache.ts'
+import { version } from './version.ts'
 
 // Preview with the same headers as production, so a CSP mistake shows up locally.
 const vercel = JSON.parse(readFileSync(new URL('./vercel.json', import.meta.url), 'utf8')) as {
@@ -90,4 +91,5 @@ export default defineConfig({
   server: { headers: Object.fromEntries(Object.entries(headers).filter(([key]) => key !== 'Content-Security-Policy')) },
   worker: { format: 'es' },
   preview: { headers },
+  define: { __VERSION__: JSON.stringify(version()) },
 })
