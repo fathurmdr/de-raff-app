@@ -1,16 +1,17 @@
-import { ArrowLeft, Camera, ChevronLeft, ChevronRight, FileDown, Images, ListOrdered, Trash2 } from 'lucide-react'
+import { ArrowLeft, Camera, ChevronLeft, ChevronRight, FileDown, ImageDown, Images, ListOrdered, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { back, go } from '../lib/router'
 import { deleteDoc, deletePage, getDoc, updateDoc } from '../lib/store'
 import { BlobImage, Busy, FileButton, Sheet, useImport } from './common'
 import { ExportSheet } from './ExportSheet'
+import { ImageSheet, imageName } from './ImageSheet'
 
 type Loaded = NonNullable<Awaited<ReturnType<typeof getDoc>>>
 
 export function DocScreen({ docId }: { docId: string }) {
   const [data, setData] = useState<Loaded | null>()
   const [arranging, setArranging] = useState(false)
-  const [sheet, setSheet] = useState<'export' | 'delete' | { deletePage: string }>()
+  const [sheet, setSheet] = useState<'export' | 'delete' | { deletePage: string } | { saveImage: number }>()
   const { progress, error, importFiles } = useImport(docId)
 
   const reload = useCallback(
@@ -128,7 +129,16 @@ export function DocScreen({ docId }: { docId: string }) {
                   </button>
                 </div>
               ) : (
-                <span className="page-number">{i + 1}</span>
+                <div className="page-foot">
+                  <span>{i + 1}</span>
+                  <button
+                    className="page-save"
+                    aria-label={`Simpan halaman ${i + 1} sebagai gambar`}
+                    onClick={() => setSheet({ saveImage: i })}
+                  >
+                    <ImageDown aria-hidden /> Gambar
+                  </button>
+                </div>
               )}
             </li>
           ))}
@@ -164,7 +174,14 @@ export function DocScreen({ docId }: { docId: string }) {
           </div>
         </Sheet>
       )}
-      {typeof sheet === 'object' && (
+      {typeof sheet === 'object' && 'saveImage' in sheet && (
+        <ImageSheet
+          name={imageName(doc.name, sheet.saveImage, pages.length)}
+          page={pages[sheet.saveImage]}
+          onClose={() => setSheet(undefined)}
+        />
+      )}
+      {typeof sheet === 'object' && 'deletePage' in sheet && (
         <Sheet title="Hapus halaman ini?" onClose={() => setSheet(undefined)}>
           <p>
             {pages.length === 1

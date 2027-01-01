@@ -5,7 +5,8 @@ atau laptop kamu: nggak ada server, API, atau akun.
 
 Yang sudah ada, semuanya dari kamera atau galeri:
 
-- **Scan dokumen.** Tepi kertas dicari otomatis, dilurusin, dibersihin, lalu disimpan jadi PDF.
+- **Scan dokumen.** Tepi kertas dicari otomatis, dilurusin, dibersihin pakai filter yang bisa diatur,
+  lalu disimpan atau dibagikan sebagai PDF atau JPG per halaman.
 - **Scan QR.** Link, Wi-Fi, QRIS, kontak, dan teks biasa.
 - **Ambil teks (OCR).** Bahasa Indonesia dan Inggris, hasilnya bisa diedit dan disalin.
 

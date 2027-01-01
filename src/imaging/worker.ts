@@ -1,5 +1,6 @@
 import { detectDocument, DETECT_SIZE } from './detect'
-import { filters, type FilterId } from './enhance'
+import { applyAdjust, NO_ADJUST, type Adjust } from './adjust'
+import { filters, type Look } from './enhance'
 import { rotateQuad, scaleQuad } from './geometry'
 import { warp } from './warp'
 import type { Quad, Raster, Rotation } from './types'
@@ -13,7 +14,10 @@ export interface RenderOptions {
   photo: Blob
   corners: Quad
   rotation: Rotation
-  filter: FilterId
+  filter: Look
+  adjust?: Adjust
+  /** The page as cleaned by the AI model. Needed for the 'ai' look. */
+  enhanced?: Blob
   maxSide: number
   /** JPEG quality, 0..1. */
   quality?: number
@@ -32,11 +36,14 @@ export interface Rendered {
 
 let source: { key: string; raster: Raster } | null = null
 let flattened: { key: string; raster: Raster } | null = null
+/** Before manual adjustments, so moving a slider does not run the filter again. */
+let filtered: { key: string; raster: Raster } | null = null
 
 async function load(key: string, photo: Blob): Promise<Raster> {
   if (source?.key === key) return source.raster
   source = null
   flattened = null
+  filtered = null
   const bitmap = await createImageBitmap(photo)
   const raster = read(bitmap, MAX_SOURCE)
   bitmap.close()
@@ -73,9 +80,29 @@ async function render(o: RenderOptions): Promise<Rendered> {
     const quad = rotateQuad(scaleQuad(o.corners, raster.width, raster.height), o.rotation)
     flattened = { key: flatKey, raster: warp(raster, quad, o.maxSide) }
   }
-  const result = filters[o.filter](flattened.raster)
+  const plain = flattened.raster
+  const adjust = o.adjust ?? NO_ADJUST
+  const lookKey = JSON.stringify([flatKey, o.filter, o.filter === 'bw' && adjust.weight])
+  if (filtered?.key !== lookKey) {
+    const raster = o.filter === 'ai' ? await decodeTo(o.enhanced, plain) : filters[o.filter](plain, adjust)
+    filtered = { key: lookKey, raster }
+  }
+  const gray = o.filter === 'gray' || o.filter === 'bw'
+  const result = applyAdjust(plain, filtered.raster, adjust, gray)
   const blob = await toCanvas(result).convertToBlob({ type: 'image/jpeg', quality: o.quality ?? 0.85 })
   return { blob, width: result.width, height: result.height }
+}
+
+/** Decodes an image at exactly the size of another one, so the two can be mixed. */
+async function decodeTo(image: Blob | undefined, { width, height }: Raster): Promise<Raster> {
+  if (!image) throw new Error('Hasil AI belum ada')
+  const bitmap = await createImageBitmap(image)
+  const canvas = new OffscreenCanvas(width, height)
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(bitmap, 0, 0, width, height)
+  bitmap.close()
+  return ctx.getImageData(0, 0, width, height) as Raster
 }
 
 async function handle(req: Request): Promise<unknown> {

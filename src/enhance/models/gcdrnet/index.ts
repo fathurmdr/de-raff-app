@@ -26,7 +26,7 @@ export const gcdrnet: EnhanceModel = {
     const gcnet = await ort.InferenceSession.create(new Uint8Array(gcnetFile), options)
     const drnet = await ort.InferenceSession.create(new Uint8Array(drnetFile), options)
 
-    return async (page) => {
+    return async (page, onProgress) => {
       const small = shrink(page, WORK_SIZE)
       const w = Math.ceil(small.width / 32) * 32
       const h = Math.ceil(small.height / 32) * 32
@@ -42,6 +42,7 @@ export const gcdrnet: EnhanceModel = {
         input[n * 3 + i] = Math.min(1, Math.max(0, input[i] / Math.max(shading[i], 1e-4)))
       }
       light.output.dispose()
+      onProgress(GCNET_SHARE)
 
       const result = await drnet.run({ input: new ort.Tensor('float32', input, [1, 6, h, w]) })
       const clean = (result.output.data as Float32Array).slice()
@@ -50,6 +51,9 @@ export const gcdrnet: EnhanceModel = {
     }
   },
 }
+
+/** GC-Net's part of the total time, measured. */
+const GCNET_SHARE = 0.33
 
 /** Longest side the networks see. At 2048 they start to wash out logos. */
 const WORK_SIZE = 1280
@@ -86,6 +90,7 @@ export function applyAtFullSize(page: Raster, small: Raster, clean: Float32Array
   const same = page.width === small.width && page.height === small.height
   const sx = small.width / page.width
   const sy = small.height / page.height
+  const rgb = [0, 0, 0]
   for (let y = 0; y < page.height; y++) {
     const fy = Math.min(small.height - 1, Math.max(0, (y + 0.5) * sy - 0.5))
     const y0 = fy | 0
@@ -110,10 +115,27 @@ export function applyAtFullSize(page: Raster, small: Raster, clean: Float32Array
             (s[(y1 * small.width + x0) * 4 + c] * (1 - tx) + s[(y1 * small.width + x1) * 4 + c] * tx) * ty
           detail = Math.min(1.6, Math.max(0.4, (page.data[o + c] + 12) / (before + 12)))
         }
-        out.data[o + c] = after * detail * 255
+        rgb[c] = Math.min(255, after * detail * 255)
       }
+      calmColor(rgb, page.data, o)
+      for (let c = 0; c < 3; c++) out.data[o + c] = rgb[c]
       out.data[o + 3] = 255
     }
   }
   return out
+}
+
+/** DR-Net pushes skin and logos to garish colors. This caps them near what the photo had. */
+function calmColor(rgb: number[], photo: Uint8ClampedArray, o: number) {
+  const max = Math.max(rgb[0], rgb[1], rgb[2])
+  const min = Math.min(rgb[0], rgb[1], rgb[2])
+  if (max < 1) return
+  const photoMax = Math.max(photo[o], photo[o + 1], photo[o + 2], 1)
+  const photoMin = Math.min(photo[o], photo[o + 1], photo[o + 2])
+  const limit = (1.1 * (photoMax - photoMin)) / photoMax + 0.02
+  if ((max - min) / max <= limit) return
+  // Blends towards gray of the same brightness, so the contrast stays.
+  const gray = rgb[0] * 0.3 + rgb[1] * 0.586 + rgb[2] * 0.114
+  const keep = (limit * gray) / (max - min - limit * (max - gray))
+  for (let c = 0; c < 3; c++) rgb[c] = gray + (rgb[c] - gray) * keep
 }

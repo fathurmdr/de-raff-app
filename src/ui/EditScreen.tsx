@@ -1,17 +1,24 @@
-import { ArrowLeft, Check, Crop, Maximize, RotateCw, ScanLine, Sparkles } from 'lucide-react'
+import { ArrowLeft, Check, Crop, ImageDown, Maximize, RotateCw, ScanLine, SlidersHorizontal, Sparkles } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { Cancelled, cancelEnhance, downloadSize, isDownloaded, release } from '../enhance'
+import { Cancelled, cancelEnhance, downloadSize, isDownloaded, release, type Progress } from '../enhance'
+import { NO_ADJUST, type Adjust } from '../imaging/adjust'
 import { detectPhoto, render } from '../imaging/client'
+import type { Look } from '../imaging/enhance'
 import { FULL_QUAD, type Rotation } from '../imaging/types'
+import type { RenderOptions } from '../imaging/worker'
 import { enhancePage, rememberEnhanced, renderPage, type Edit } from '../lib/pages'
 import { back, go } from '../lib/router'
-import { getPage, updatePage, type Look, type Page } from '../lib/store'
+import { getDoc, getPage, updatePage, type Page } from '../lib/store'
+import { AdjustPanel } from './AdjustPanel'
+import { AiProgress, rememberTime } from './AiProgress'
 import { BlobImage, Busy, Sheet, useBlobUrl } from './common'
 import { CropStage } from './CropStage'
+import { ImageSheet, imageName } from './ImageSheet'
 
-const LOOKS: Look[] = ['auto', 'ai', 'gray', 'bw', 'original']
+const LOOKS: Look[] = ['auto', 'color', 'ai', 'gray', 'bw', 'original']
 const LOOK_NAMES: Record<Look, string> = {
   auto: 'Bersih',
+  color: 'Kartu & foto',
   ai: 'AI',
   gray: 'Abu-abu',
   bw: 'Hitam putih',
@@ -29,7 +36,7 @@ export function EditScreen({ pageId, step }: { pageId: string; step: 'crop' | 'f
         setPage(p ?? null)
         if (!p) return
         rememberEnhanced(p)
-        setEdit({ corners: p.corners, rotation: p.rotation, filter: p.filter })
+        setEdit({ corners: p.corners, rotation: p.rotation, filter: p.filter, adjust: p.adjust ?? NO_ADJUST })
       },
       (e) => {
         console.error(e)
@@ -114,56 +121,87 @@ function FilterStep({ page, edit, setEdit }: StepProps) {
   const [shown, setShown] = useState<Blob>()
   const [original, setOriginal] = useState<Blob>()
   const [comparing, setComparing] = useState(false)
-  const [saving, setSaving] = useState(false)
+  const [saving, setSaving] = useState<'page' | 'image'>()
+  const [image, setImage] = useState<{ name: string } & Pick<Page, 'result' | 'width' | 'height'>>()
   const [error, setError] = useState<string>()
   const [askDownload, setAskDownload] = useState(false)
-  /** Set while the AI model works. `download` is the progress of fetching it, 0..1. */
-  const [thinking, setThinking] = useState<{ download?: number }>()
-  const latest = useRef(0)
-  const { corners, rotation, filter } = edit
+  const [adjusting, setAdjusting] = useState(false)
+  /** Set while the AI model works. */
+  const [progress, setProgress] = useState<Progress>()
+  /** The AI result for the current crop and rotation. */
+  const [enhanced, setEnhanced] = useState<Blob>()
+  const { corners, rotation, filter, adjust } = edit
+  const waitingForAi = filter === 'ai' && !enhanced
 
   useEffect(() => {
-    const run = ++latest.current
-    const show = (id: Exclude<Look, 'ai'>) =>
-      render({ key: page.id, photo: page.photo, corners, rotation, filter: id, maxSide: PREVIEW_SIDE })
-    const isLatest = () => run === latest.current
-    const load = async () => {
-      setError(undefined)
-      if (filter === 'ai') {
-        const plain = await show('original')
-        if (!isLatest()) return
-        setOriginal(plain.blob)
-        setShown(plain.blob)
-        setThinking({})
-        const result = await enhancePage(page.id, page.photo, { corners, rotation }, (download) => {
-          if (isLatest()) setThinking(download < 1 ? { download } : {})
-        })
-        if (!isLatest()) return
-        setThinking(undefined)
-        setShown(result)
-        setPreviews((p) => ({ ...p, ai: result }))
-        return
-      }
-      const result = await show(filter)
-      if (!isLatest()) return
-      setShown(result.blob)
-      const plain = filter === 'original' ? result : await show('original')
-      if (isLatest()) setOriginal(plain.blob)
-    }
-    load().catch((e) => {
-      if (e instanceof Cancelled || !isLatest()) return
-      console.error(e)
-      setThinking(undefined)
-      if (filter !== 'ai') return setError('Pratinjau gagal dibuat. Coba lagi.')
-      setError('AI gagal jalan di perangkat ini. Balik ke filter Bersih.')
-      setFilter('auto')
-    })
+    let stopped = false
+    render({ key: page.id, photo: page.photo, corners, rotation, filter: 'original', maxSide: PREVIEW_SIDE }).then(
+      (r) => !stopped && setOriginal(r.blob),
+      console.error,
+    )
     return () => {
-      latest.current++
+      stopped = true
+    }
+  }, [page, corners, rotation])
+
+  useEffect(() => {
+    if (filter !== 'ai') return
+    let stopped = false
+    let cleaningSince = 0
+    setError(undefined)
+    enhancePage(page.id, page.photo, { corners, rotation }, (p) => {
+      if (stopped) return
+      if (p.stage === 'clean' && p.fraction === 0) cleaningSince = performance.now()
+      setProgress(p)
+    }).then(
+      (blob) => {
+        if (stopped) return
+        if (cleaningSince) rememberTime(performance.now() - cleaningSince)
+        setProgress(undefined)
+        setEnhanced(blob)
+        setPreviews((p) => ({ ...p, ai: blob }))
+      },
+      (e) => {
+        if (stopped || e instanceof Cancelled) return
+        console.error(e)
+        setError('AI gagal jalan di perangkat ini. Balik ke filter Bersih.')
+        setLook('auto')
+      },
+    )
+    return () => {
+      stopped = true
       cancelEnhance()
-      setThinking(undefined)
+      setProgress(undefined)
+      setEnhanced(undefined)
     }
   }, [page, corners, rotation, filter])
+
+  // While a slider moves, only the newest position is drawn. Older ones are skipped.
+  const wanted = useRef<RenderOptions>(undefined)
+  const drawing = useRef(false)
+  useEffect(() => {
+    const base = { key: page.id, photo: page.photo, corners, rotation, maxSide: PREVIEW_SIDE }
+    wanted.current = waitingForAi
+      ? { ...base, filter: 'original' }
+      : { ...base, filter, adjust, enhanced }
+    if (drawing.current) return
+    drawing.current = true
+    const draw = async () => {
+      try {
+        while (wanted.current) {
+          const next = wanted.current
+          wanted.current = undefined
+          setShown((await render(next)).blob)
+        }
+      } catch (e) {
+        console.error(e)
+        setError('Pratinjau gagal dibuat. Coba lagi.')
+      } finally {
+        drawing.current = false
+      }
+    }
+    void draw()
+  }, [page, corners, rotation, filter, adjust, enhanced, waitingForAi])
 
   // The model takes a lot of memory, so let go of it when leaving the editor.
   useEffect(() => release, [])
@@ -171,7 +209,7 @@ function FilterStep({ page, edit, setEdit }: StepProps) {
   useEffect(() => {
     let stopped = false
     const load = async () => {
-      setPreviews({})
+      setPreviews((p) => ({ ai: p.ai }))
       for (const id of LOOKS) {
         if (id === 'ai') continue
         const r = await render({ key: page.id, photo: page.photo, corners, rotation, filter: id, maxSide: 360 })
@@ -185,22 +223,45 @@ function FilterStep({ page, edit, setEdit }: StepProps) {
     }
   }, [page, corners, rotation])
 
-  const setFilter = (next: Look) => setEdit({ ...edit, filter: next })
+  // Every filter keeps its own adjustments while switching back and forth.
+  const adjusts = useRef<Partial<Record<Look, Adjust>>>({})
+  function setLook(next: Look) {
+    adjusts.current[filter] = adjust
+    setEdit({ ...edit, filter: next, adjust: adjusts.current[next] ?? NO_ADJUST })
+  }
 
   async function choose(next: Look) {
+    setError(undefined)
     if (next === 'ai' && !(await isDownloaded())) setAskDownload(true)
-    else setFilter(next)
+    else if (next !== filter) setLook(next)
+  }
+
+  /** The page as it looks right now, in full size, also when it is not saved yet. */
+  async function saveImage() {
+    setSaving('image')
+    setError(undefined)
+    try {
+      const rendered = await renderPage(page.id, page.photo, edit)
+      const doc = (await getDoc(page.docId))?.doc
+      const index = doc?.pageIds.indexOf(page.id) ?? 0
+      setImage({ ...rendered, name: imageName(doc?.name ?? 'Scan', index, doc?.pageIds.length ?? 1) })
+    } catch (e) {
+      console.error(e)
+      setError('Gambar gagal dibuat. Coba lagi.')
+    } finally {
+      setSaving(undefined)
+    }
   }
 
   async function save() {
-    setSaving(true)
+    setSaving('page')
     setError(undefined)
     try {
       await updatePage({ ...page, ...(await renderPage(page.id, page.photo, edit)) })
       go({ screen: 'doc', docId: page.docId }, { replace: true })
     } catch (e) {
       console.error(e)
-      setSaving(false)
+      setSaving(undefined)
       setError('Halaman gagal disimpan. Cek sisa penyimpanan, lalu coba lagi.')
     }
   }
@@ -212,6 +273,14 @@ function FilterStep({ page, edit, setEdit }: StepProps) {
           <ArrowLeft />
         </button>
         <p role="status">{error}</p>
+        <button
+          className="icon-button"
+          aria-label="Simpan atau bagikan gambar"
+          disabled={saving !== undefined || waitingForAi}
+          onClick={() => void saveImage()}
+        >
+          <ImageDown />
+        </button>
         {filter !== 'original' && (
           <button
             className="pill"
@@ -230,38 +299,33 @@ function FilterStep({ page, edit, setEdit }: StepProps) {
       </header>
       <main className="preview">
         <BlobImage blob={comparing && original ? original : shown} alt={comparing ? 'Hasil tanpa filter' : 'Hasil scan'} />
-        {thinking && (
-          <div className="thinking" role="status">
-            {thinking.download === undefined ? (
-              'AI lagi bersihin halaman'
-            ) : (
-              <>
-                Download model AI {Math.round(thinking.download * 100)}%
-                <progress value={thinking.download} aria-label="Download model AI" />
-              </>
-            )}
-            <button className="pill" onClick={() => setFilter('auto')}>
-              Batal
-            </button>
-          </div>
-        )}
+        {progress && <AiProgress progress={progress} onCancel={() => setLook('auto')} />}
       </main>
-      <div className="filters" role="radiogroup" aria-label="Filter">
-        {LOOKS.map((id) => (
-          <button
-            key={id}
-            role="radio"
-            aria-checked={filter === id}
-            className="filter"
-            onClick={() => void choose(id)}
-          >
-            <span className="filter-thumb">
-              {id === 'ai' && !previews.ai ? <Sparkles aria-hidden /> : <BlobImage blob={previews[id]} alt="" />}
-            </span>
-            {LOOK_NAMES[id]}
-          </button>
-        ))}
-      </div>
+      {adjusting ? (
+        <AdjustPanel
+          look={filter}
+          adjust={adjust}
+          onChange={(next) => setEdit({ ...edit, adjust: next })}
+          onClose={() => setAdjusting(false)}
+        />
+      ) : (
+        <div className="filters" role="radiogroup" aria-label="Filter">
+          {LOOKS.map((id) => (
+            <button
+              key={id}
+              role="radio"
+              aria-checked={filter === id}
+              className="filter"
+              onClick={() => void choose(id)}
+            >
+              <span className="filter-thumb">
+                {id === 'ai' && !previews.ai ? <Sparkles aria-hidden /> : <BlobImage blob={previews[id]} alt="" />}
+              </span>
+              {LOOK_NAMES[id]}
+            </button>
+          ))}
+        </div>
+      )}
       <footer className="bar">
         <button
           className="tool"
@@ -275,7 +339,10 @@ function FilterStep({ page, edit, setEdit }: StepProps) {
         >
           <RotateCw aria-hidden /> Putar
         </button>
-        <button className="button primary grow" disabled={saving || thinking !== undefined} onClick={() => void save()}>
+        <button className="tool" aria-pressed={adjusting} onClick={() => setAdjusting(!adjusting)}>
+          <SlidersHorizontal aria-hidden /> Atur
+        </button>
+        <button className="button primary grow" disabled={saving !== undefined || waitingForAi} onClick={() => void save()}>
           <Check aria-hidden /> Simpan
         </button>
       </footer>
@@ -297,7 +364,7 @@ function FilterStep({ page, edit, setEdit }: StepProps) {
               className="button primary"
               onClick={() => {
                 setAskDownload(false)
-                setFilter('ai')
+                setLook('ai')
               }}
             >
               Download
@@ -305,7 +372,8 @@ function FilterStep({ page, edit, setEdit }: StepProps) {
           </div>
         </Sheet>
       )}
-      {saving && <Busy>Menyimpan halaman</Busy>}
+      {image && <ImageSheet name={image.name} page={image} onClose={() => setImage(undefined)} />}
+      {saving && <Busy>{saving === 'page' ? 'Menyimpan halaman' : 'Nyiapin gambar'}</Busy>}
     </div>
   )
 }

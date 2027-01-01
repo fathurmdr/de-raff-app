@@ -1,11 +1,9 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
-import type { FilterId } from '../imaging/enhance'
+import type { Adjust } from '../imaging/adjust'
+import type { Look } from '../imaging/enhance'
 import type { Quad, Rotation } from '../imaging/types'
 
 /** Everything lives in IndexedDB on the device. Nothing is ever uploaded. */
-
-/** How a page is cleaned up: one of the plain filters, or the AI model. */
-export type Look = FilterId | 'ai'
 
 export interface Doc {
   id: string
@@ -24,6 +22,10 @@ export interface Page {
   corners: Quad
   rotation: Rotation
   filter: Look
+  /** Missing on pages saved before adjustments existed. */
+  adjust?: Adjust
+  /** The AI result before adjustments, so they can be changed without running the model again. */
+  enhanced?: Blob
   /** The finished page, as JPEG. */
   result: Blob
   thumb: Blob

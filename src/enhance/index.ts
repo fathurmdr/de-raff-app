@@ -1,6 +1,8 @@
 import { activeModel } from './active'
 import { hasFiles } from './files'
-import type { Message } from './worker'
+import type { Message, Progress } from './worker'
+
+export type { Progress }
 
 /**
  * AI enhancement as a service for the rest of the app: a page image goes in, a cleaned
@@ -17,15 +19,15 @@ let current: { reject: (e: Error) => void } | null = null
 
 export class Cancelled extends Error {}
 
-/** Cleans one page. `onDownload` reports download progress (0..1) on first use. */
-export function enhance(page: Blob, onDownload?: (fraction: number) => void): Promise<Blob> {
+/** Cleans one page. The model is downloaded on first use. */
+export function enhance(page: Blob, onProgress?: (progress: Progress) => void): Promise<Blob> {
   cancelEnhance()
   worker ??= new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
   const w = worker
   return new Promise<Blob>((resolve, reject) => {
     current = { reject }
     w.onmessage = ({ data }: MessageEvent<Message>) => {
-      if (data.type === 'progress') return onDownload?.(data.fraction)
+      if (data.type === 'progress') return onProgress?.(data.progress)
       current = null
       if (data.type === 'done') resolve(data.blob)
       else {

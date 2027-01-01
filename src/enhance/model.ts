@@ -17,5 +17,8 @@ export interface EnhanceModel {
   load: (files: ArrayBuffer[]) => Promise<Enhance>
 }
 
-/** Takes a straightened page and returns the cleaned page, at the same size. */
-export type Enhance = (page: Raster) => Promise<Raster>
+/**
+ * Takes a straightened page and returns the cleaned page, at the same size.
+ * `onProgress` gets the share of the work that is done (0..1), as often as the model can tell.
+ */
+export type Enhance = (page: Raster, onProgress: (fraction: number) => void) => Promise<Raster>
