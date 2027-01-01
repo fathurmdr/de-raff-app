@@ -3,12 +3,16 @@
 Aplikasi dokumen gratis yang jalan penuh di browser. Dokumen nggak pernah keluar dari HP
 atau laptop kamu: nggak ada server, API, atau akun.
 
-Yang sudah ada: scan dokumen. Foto dari kamera atau galeri, tepi kertas dicari otomatis,
-dilurusin, dibersihin, lalu disimpan jadi PDF. Bisa di-install ke layar utama HP (PWA) dan
-jalan offline. Convert menyusul.
+Yang sudah ada, semuanya dari kamera atau galeri:
+
+- **Scan dokumen.** Tepi kertas dicari otomatis, dilurusin, dibersihin, lalu disimpan jadi PDF.
+- **Scan QR.** Link, Wi-Fi, QRIS, kontak, dan teks biasa.
+- **Ambil teks (OCR).** Bahasa Indonesia dan Inggris, hasilnya bisa diedit dan disalin.
 
 PDF tools: gabung, pisah, atur halaman, kecilin, gambar ke PDF, tanda tangan, watermark, dan
 password (AES-256).
+
+Bisa di-install ke layar utama HP (PWA) dan jalan offline. Convert menyusul.
 
 ## Jalanin
 
@@ -32,6 +36,8 @@ pakai preview deployment Vercel.
 | `src/imaging` | Deteksi tepi, lurusin, dan filter biasa. Jalan di Web Worker. |
 | `src/enhance` | Filter AI. Modelnya jalan di perangkat lewat ONNX Runtime Web. |
 | `src/pdf` | Mesin PDF tools. qpdf buat susun halaman dan password, PDF.js buat nampilin. |
+| `src/qr` | Baca QR dan kenali isinya. |
+| `src/ocr` | Baca teks dari foto. File bahasanya di-download pas pertama dipakai. |
 | `src/lib` | Penyimpanan (IndexedDB), bikin PDF, navigasi. |
 | `src/ui` | Layar: daftar dokumen, kamera, crop, filter, dokumen. |
 
@@ -46,6 +52,11 @@ kecil soal dokumennya dipakai buat apa. Ini bikin susah, bukan mustahil: apa pun
 kelihatan di layar masih bisa di-screenshot atau diedit, jadi jangan diklaim "nggak bisa
 dihapus". Teks di halaman yang dilebur nggak bisa disalin lagi.
 
+## Nambah menu utama
+
+Tambahin satu entri di `TABS` (`src/ui/TabBar.tsx`), lalu pasang `<TabBar />` di bawah layar
+awal menu itu. Bar-nya baru muncul kalau isinya lebih dari satu.
+
 ## Ganti model AI
 
 1. Bikin folder di `src/enhance/models/` yang isinya file model dan sebuah `EnhanceModel`
@@ -55,7 +66,9 @@ dihapus". Teks di halaman yang dilebur nggak bisa disalin lagi.
 
 Bagian app yang lain nggak perlu diubah. Model lama di HP pengguna kehapus sendiri.
 
-## Lisensi pihak ketiga
+## Lisensi
+
+De Raff open source dengan lisensi [MIT](LICENSE).
 
 Model AI: [GCDRNet](https://github.com/ZZZHANG-jx/GCDRNet), lisensi MIT, lihat
 `src/enhance/models/gcdrnet/LICENSE.txt`.
@@ -65,3 +78,9 @@ PDF: [qpdf](https://github.com/qpdf/qpdf) (Apache 2.0) lewat
 [PDF.js](https://github.com/mozilla/pdf.js) (Apache 2.0),
 [pdf-lib](https://github.com/Hopding/pdf-lib) (MIT), dan
 [fflate](https://github.com/101arrowz/fflate) (MIT).
+
+Pembaca teks: [Tesseract.js](https://github.com/naptha/tesseract.js) dan data bahasa
+[Tesseract](https://github.com/tesseract-ocr/tessdata), lisensi Apache 2.0.
+
+Pembaca QR: [zxing-wasm](https://github.com/Sec-ant/zxing-wasm), lisensi MIT, berisi
+[ZXing-C++](https://github.com/zxing-cpp/zxing-cpp), lisensi Apache 2.0.

@@ -113,6 +113,11 @@ export async function deleteDoc(id: string) {
   ])
 }
 
+export async function deleteAllDocs() {
+  const tx = (await db()).transaction(['docs', 'pages'], 'readwrite')
+  await Promise.all([tx.objectStore('docs').clear(), tx.objectStore('pages').clear(), tx.done])
+}
+
 /** Removes one page. A document without pages is removed too. Returns true in that case. */
 export async function deletePage(docId: string, pageId: string): Promise<boolean> {
   const tx = (await db()).transaction(['docs', 'pages'], 'readwrite')

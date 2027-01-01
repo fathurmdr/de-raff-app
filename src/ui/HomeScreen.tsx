@@ -1,8 +1,9 @@
-import { Camera, Images, ScanLine } from 'lucide-react'
+import { Images, QrCode, ScanLine, ScanText, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { go } from '../lib/router'
-import { listDocs } from '../lib/store'
-import { BlobImage, Busy, FileButton, useImport } from './common'
+import { deleteAllDocs, listDocs } from '../lib/store'
+import { BlobImage, Busy, FileButton, Sheet, useImport } from './common'
+import { TabBar } from './TabBar'
 
 type Item = Awaited<ReturnType<typeof listDocs>>[number]
 
@@ -11,6 +12,8 @@ const dateFormat = new Intl.DateTimeFormat('id', { day: 'numeric', month: 'short
 export function HomeScreen() {
   const [items, setItems] = useState<Item[]>()
   const [loadError, setLoadError] = useState(false)
+  const [confirming, setConfirming] = useState(false)
+  const [deleteError, setDeleteError] = useState(false)
   const { progress, error, importFiles } = useImport()
 
   useEffect(() => {
@@ -20,6 +23,17 @@ export function HomeScreen() {
     })
   }, [])
 
+  async function deleteAll() {
+    try {
+      await deleteAllDocs()
+      setItems([])
+      setConfirming(false)
+    } catch (e) {
+      console.error(e)
+      setDeleteError(true)
+    }
+  }
+
   return (
     <div className="screen">
       <header className="home-head">
@@ -28,6 +42,42 @@ export function HomeScreen() {
       </header>
 
       <main className="content">
+        <div className="camera-actions">
+          <button className="action primary" onClick={() => go({ screen: 'camera' })}>
+            <ScanLine aria-hidden />
+            <span>
+              <strong>Scan dokumen</strong>
+              <span>Foto kertas jadi PDF yang rapi</span>
+            </span>
+          </button>
+          <button className="action" onClick={() => go({ screen: 'qr' })}>
+            <QrCode aria-hidden />
+            <strong>Scan QR</strong>
+          </button>
+          <button className="action" onClick={() => go({ screen: 'text' })}>
+            <ScanText aria-hidden />
+            <strong>Ambil teks</strong>
+          </button>
+        </div>
+
+        <div className="section-head">
+          <h2>Dokumen</h2>
+          <FileButton className="icon-button" label="Bikin dokumen dari galeri" onFiles={(f) => void importFiles(f)}>
+            <Images aria-hidden />
+          </FileButton>
+          {items && items.length > 0 && (
+            <button
+              className="icon-button"
+              aria-label="Hapus semua dokumen"
+              onClick={() => {
+                setDeleteError(false)
+                setConfirming(true)
+              }}
+            >
+              <Trash2 />
+            </button>
+          )}
+        </div>
         {loadError && (
           <p className="notice" role="alert">
             Penyimpanan browser nggak bisa dibuka. Kalau lagi pakai mode privat, coba buka di jendela biasa.
@@ -35,12 +85,9 @@ export function HomeScreen() {
         )}
         {error && <p className="notice" role="alert">{error}</p>}
         {items?.length === 0 && (
-          <div className="empty">
-            <ScanLine size={56} strokeWidth={1.25} aria-hidden />
-            <h2>Belum ada dokumen</h2>
-            <p>Foto kertasnya, nanti tepinya dicari, dilurusin, dan dibersihin otomatis.</p>
-            <p className="quiet">Semua diproses di perangkat ini. Nggak ada yang di-upload.</p>
-          </div>
+          <p className="quiet">
+            Hasil scan bakal muncul di sini. Semua diproses di perangkat ini, nggak ada yang di-upload.
+          </p>
         )}
         {items && items.length > 0 && (
           <ul className="doc-list">
@@ -63,14 +110,23 @@ export function HomeScreen() {
         )}
       </main>
 
-      <footer className="bar">
-        <FileButton className="button" onFiles={(f) => void importFiles(f)}>
-          <Images aria-hidden /> Galeri
-        </FileButton>
-        <button className="button primary grow" onClick={() => go({ screen: 'camera' })}>
-          <Camera aria-hidden /> Scan
-        </button>
-      </footer>
+      <TabBar />
+      {confirming && (
+        <Sheet title="Hapus semua dokumen?" onClose={() => setConfirming(false)}>
+          <p>
+            {items?.length} dokumen dan semua foto aslinya bakal hilang dari perangkat ini, dan nggak bisa dibalikin.
+          </p>
+          {deleteError && <p role="alert">Gagal dihapus. Coba lagi.</p>}
+          <div className="sheet-actions">
+            <form method="dialog">
+              <button className="button">Batal</button>
+            </form>
+            <button className="button danger" onClick={() => void deleteAll()}>
+              Hapus semua
+            </button>
+          </div>
+        </Sheet>
+      )}
       {progress && <Busy>{progress}</Busy>}
     </div>
   )

@@ -3,8 +3,8 @@ import type { ModelFile } from './model'
 const CACHE = 'de-raff-model'
 
 /** True when every file is on the device, so the model works offline. */
-export async function hasFiles(files: ModelFile[]): Promise<boolean> {
-  const cache = await caches.open(CACHE)
+export async function hasFiles(files: ModelFile[], cacheName = CACHE): Promise<boolean> {
+  const cache = await caches.open(cacheName)
   const found = await Promise.all(files.map((f) => cache.match(f.url)))
   return found.every(Boolean)
 }
@@ -13,8 +13,9 @@ export async function hasFiles(files: ModelFile[]): Promise<boolean> {
 export async function fetchFiles(
   files: ModelFile[],
   onProgress: (fraction: number) => void,
+  cacheName = CACHE,
 ): Promise<ArrayBuffer[]> {
-  const cache = await caches.open(CACHE)
+  const cache = await caches.open(cacheName)
   // File names contain a hash, so files of an older model are simply no longer listed.
   const wanted = new Set(files.map((f) => new URL(f.url, self.location.href).href))
   for (const old of await cache.keys()) if (!wanted.has(old.url)) await cache.delete(old)
@@ -40,7 +41,8 @@ export async function fetchFiles(
     }
     const blob = new Blob(chunks)
     // The page still works when storage is full. It just downloads again next time.
-    await cache.put(file.url, new Response(blob)).catch(console.error)
+    const type = response.headers.get('content-type') ?? 'application/octet-stream'
+    await cache.put(file.url, new Response(blob, { headers: { 'content-type': type } })).catch(console.error)
     result.push(await blob.arrayBuffer())
   }
   return result

@@ -4,6 +4,7 @@ import { dirname, join, normalize } from 'node:path'
 import react from '@vitejs/plugin-react'
 import { defaultClientConditions, defineConfig, type Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { OCR_CACHE } from './src/ocr/cache.ts'
 
 // Preview with the same headers as production, so a CSP mistake shows up locally.
 const vercel = JSON.parse(readFileSync(new URL('./vercel.json', import.meta.url), 'utf8')) as {
@@ -48,16 +49,25 @@ export default defineConfig({
       injectRegister: 'script-defer',
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
       workbox: {
-        globPatterns: ['**/*.{js,mjs,css,html,svg,png,woff2}', 'assets/qpdf-*.wasm', 'pdfjs/{standard_fonts,iccs}/*', 'pdfjs/wasm/*.wasm'],
-        globIgnores: ['pdfjs/wasm/*.js'],
-        // 168 character maps for older Asian PDFs: kept once one is needed.
+        globPatterns: [
+          '**/*.{js,mjs,css,html,svg,png,woff2}',
+          '**/zxing_reader-*.wasm',
+          'assets/qpdf-*.wasm',
+          'pdfjs/{standard_fonts,iccs}/*',
+          'pdfjs/wasm/*.wasm',
+        ],
+        // Large, and only needed for reading text. Downloaded on first use, see src/ocr.
+        // The PDF.js scripts stand in for browsers without WebAssembly, which can't run the app.
+        globIgnores: ['**/tesseract-core-*', 'pdfjs/wasm/*.js'],
         runtimeCaching: [
-          { urlPattern: ({ url }) => url.pathname.startsWith('/pdfjs/'), handler: 'CacheFirst', options: { cacheName: 'pdfjs' } },
+          { urlPattern: /\/assets\/tesseract-core-/, handler: 'CacheFirst', options: { cacheName: OCR_CACHE } },
+          // 168 character maps for older Asian PDFs: kept once one is needed.
+          { urlPattern: /\/pdfjs\//, handler: 'CacheFirst', options: { cacheName: 'pdfjs' } },
         ],
       },
       manifest: {
         id: '/',
-        name: 'De Raff',
+        name: 'De Raff: Scan & PDF',
         short_name: 'De Raff',
         description: 'Scan dokumen jadi PDF, langsung di HP kamu.',
         lang: 'id',
@@ -75,7 +85,8 @@ export default defineConfig({
   ],
   // Takes the variant of ONNX Runtime that loads its .wasm from our own file list.
   resolve: { conditions: ['onnxruntime-web-use-extern-wasm', ...defaultClientConditions] },
-  server: { headers },
+  // The dev server needs inline scripts for hot reload, which the CSP forbids.
+  server: { headers: Object.fromEntries(Object.entries(headers).filter(([key]) => key !== 'Content-Security-Policy')) },
   worker: { format: 'es' },
   preview: { headers },
 })

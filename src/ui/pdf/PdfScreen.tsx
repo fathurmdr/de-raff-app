@@ -14,6 +14,7 @@ import {
 import { useState, type ComponentType } from 'react'
 import { back, go } from '../../lib/router'
 import { handOver, type Carried } from './carry'
+import { TabBar } from '../TabBar'
 import { ArrangeTool } from './ArrangeTool'
 import { CompressTool } from './CompressTool'
 import { ImagesTool } from './ImagesTool'
@@ -99,6 +100,7 @@ export function PdfScreen({ tool }: { tool?: string }) {
         </ul>
         <p className="quiet tools-note">File diproses di perangkat ini. Nggak ada yang di-upload.</p>
       </main>
+      <TabBar />
     </div>
   )
 }
