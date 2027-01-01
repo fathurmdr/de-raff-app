@@ -3,9 +3,13 @@
 Aplikasi dokumen gratis yang jalan penuh di browser. Dokumen nggak pernah keluar dari HP
 atau laptop kamu: nggak ada server, API, atau akun.
 
-Yang sudah ada: scan dokumen. Foto dari kamera atau galeri, tepi kertas dicari otomatis,
-dilurusin, dibersihin, lalu disimpan jadi PDF. Bisa di-install ke layar utama HP (PWA) dan
-jalan offline. PDF tools dan convert menyusul.
+Yang sudah ada, semuanya dari kamera atau galeri:
+
+- **Scan dokumen.** Tepi kertas dicari otomatis, dilurusin, dibersihin, lalu disimpan jadi PDF.
+- **Scan QR.** Link, Wi-Fi, QRIS, kontak, dan teks biasa.
+- **Ambil teks (OCR).** Bahasa Indonesia dan Inggris, hasilnya bisa diedit dan disalin.
+
+Bisa di-install ke layar utama HP (PWA) dan jalan offline. PDF tools dan convert menyusul.
 
 ## Jalanin
 
@@ -28,11 +32,18 @@ pakai preview deployment Vercel.
 | --- | --- |
 | `src/imaging` | Deteksi tepi, lurusin, dan filter biasa. Jalan di Web Worker. |
 | `src/enhance` | Filter AI. Modelnya jalan di perangkat lewat ONNX Runtime Web. |
+| `src/qr` | Baca QR dan kenali isinya. |
+| `src/ocr` | Baca teks dari foto. File bahasanya di-download pas pertama dipakai. |
 | `src/lib` | Penyimpanan (IndexedDB), bikin PDF, navigasi. |
 | `src/ui` | Layar: daftar dokumen, kamera, crop, filter, dokumen. |
 
 `vercel.json` ngatur header keamanan. CSP-nya ngeblok koneksi ke situs lain, jadi janji
 "nggak ada yang di-upload" dijaga sama browser juga.
+
+## Nambah menu utama
+
+Tambahin satu entri di `TABS` (`src/ui/TabBar.tsx`), lalu pasang `<TabBar />` di bawah layar
+awal menu itu. Bar-nya baru muncul kalau isinya lebih dari satu.
 
 ## Ganti model AI
 
@@ -49,3 +60,9 @@ De Raff open source dengan lisensi [MIT](LICENSE).
 
 Model AI: [GCDRNet](https://github.com/ZZZHANG-jx/GCDRNet), lisensi MIT, lihat
 `src/enhance/models/gcdrnet/LICENSE.txt`.
+
+Pembaca teks: [Tesseract.js](https://github.com/naptha/tesseract.js) dan data bahasa
+[Tesseract](https://github.com/tesseract-ocr/tessdata), lisensi Apache 2.0.
+
+Pembaca QR: [zxing-wasm](https://github.com/Sec-ant/zxing-wasm), lisensi MIT, berisi
+[ZXing-C++](https://github.com/zxing-cpp/zxing-cpp), lisensi Apache 2.0.

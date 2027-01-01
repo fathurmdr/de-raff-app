@@ -1,0 +1,168 @@
+import { Camera, X, Zap, ZapOff } from 'lucide-react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { back } from '../lib/router'
+import { FileButton } from './common'
+
+/** The back camera, open for as long as the screen is shown. */
+export function useCamera(ideal: { width: number; height: number }) {
+  const videoRef = useRef<HTMLVideoElement>(null)
+  const [track, setTrack] = useState<MediaStreamTrack>()
+  const [size, setSize] = useState<{ width: number; height: number }>()
+  const [blocked, setBlocked] = useState<string>()
+  const [torch, setTorch] = useState(false)
+  const { width, height } = ideal
+
+  useEffect(() => {
+    let stream: MediaStream | undefined
+    let stopped = false
+    const open = async () => {
+      if (!navigator.mediaDevices?.getUserMedia) {
+        setBlocked('Browser ini nggak bisa buka kamera dari dalam app.')
+        return
+      }
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: false,
+          video: { facingMode: { ideal: 'environment' }, width: { ideal: width }, height: { ideal: height } },
+        })
+        if (stopped) {
+          stream.getTracks().forEach((t) => t.stop())
+          return
+        }
+        videoRef.current!.srcObject = stream
+        setTrack(stream.getVideoTracks()[0])
+      } catch (e) {
+        if (stopped) return
+        const name = e instanceof DOMException ? e.name : ''
+        setBlocked(
+          name === 'NotAllowedError'
+            ? 'Izin kamera belum dikasih. Nyalain di setelan browser, atau pakai cara di bawah.'
+            : name === 'NotFoundError'
+              ? 'Kamera nggak ketemu di perangkat ini.'
+              : 'Kamera nggak bisa dibuka. Mungkin lagi dipakai app lain.',
+        )
+      }
+    }
+    void open()
+    return () => {
+      stopped = true
+      stream?.getTracks().forEach((t) => t.stop())
+    }
+  }, [width, height])
+
+  const canTorch = Boolean((track?.getCapabilities?.() as { torch?: boolean } | undefined)?.torch)
+  async function toggleTorch() {
+    const next = !torch
+    try {
+      await track?.applyConstraints({ advanced: [{ torch: next } as MediaTrackConstraintSet] })
+      setTorch(next)
+    } catch (e) {
+      console.error(e)
+    }
+  }
+
+  return { videoRef, size, setSize, blocked, torch, canTorch, toggleTorch }
+}
+
+type CameraState = ReturnType<typeof useCamera>
+
+/**
+ * Reads one small frame after another while `active`. The next frame is only taken once
+ * `onFrame` is done with the last one, so slow phones keep up.
+ */
+export function useFrames(
+  { videoRef, size }: CameraState,
+  options: { active: boolean; maxSide: number; pause: number; onFrame: (frame: ImageData) => Promise<void> },
+) {
+  const { active, maxSide, pause } = options
+  const onFrame = useRef(options.onFrame)
+  onFrame.current = options.onFrame
+
+  useEffect(() => {
+    if (!size || !active) return
+    let stopped = false
+    let timer: ReturnType<typeof setTimeout>
+    const scale = Math.min(1, maxSide / Math.max(size.width, size.height))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.round(size.width * scale)
+    canvas.height = Math.round(size.height * scale)
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })!
+    const tick = async () => {
+      const video = videoRef.current
+      if (stopped || !video) return
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height)
+      await onFrame.current(ctx.getImageData(0, 0, canvas.width, canvas.height))
+      if (!stopped) timer = setTimeout(() => void tick(), pause)
+    }
+    void tick()
+    return () => {
+      stopped = true
+      clearTimeout(timer)
+    }
+  }, [videoRef, size, active, maxSide, pause])
+}
+
+export function CameraTop({ camera }: { camera: CameraState }) {
+  return (
+    <header className="top">
+      <button className="icon-button" aria-label="Tutup kamera" onClick={() => back({ screen: 'home' })}>
+        <X />
+      </button>
+      {camera.canTorch && (
+        <button
+          className="icon-button"
+          aria-label="Lampu kilat"
+          aria-pressed={camera.torch}
+          onClick={() => void camera.toggleTorch()}
+        >
+          {camera.torch ? <Zap /> : <ZapOff />}
+        </button>
+      )}
+    </header>
+  )
+}
+
+/** The live picture, or a way around it through the phone's own camera app. */
+export function Viewfinder({
+  camera,
+  hint,
+  onFiles,
+  children,
+}: {
+  camera: CameraState
+  hint: string
+  onFiles: (files: File[]) => void
+  children?: ReactNode
+}) {
+  const { videoRef, blocked, setSize } = camera
+  const measure = (video: HTMLVideoElement) => setSize({ width: video.videoWidth, height: video.videoHeight })
+  return (
+    <main className="viewfinder">
+      {blocked ? (
+        <div className="empty">
+          <h2>Kamera belum bisa dipakai</h2>
+          <p>{blocked}</p>
+          <FileButton className="button primary" capture onFiles={onFiles}>
+            <Camera aria-hidden /> Buka app kamera HP
+          </FileButton>
+          <p role="status">{hint}</p>
+        </div>
+      ) : (
+        <>
+          <video
+            ref={videoRef}
+            autoPlay
+            playsInline
+            muted
+            onResize={(e) => measure(e.currentTarget)}
+            onLoadedMetadata={(e) => measure(e.currentTarget)}
+          />
+          {children}
+          <p className="hint" role="status">
+            {hint}
+          </p>
+        </>
+      )}
+    </main>
+  )
+}
