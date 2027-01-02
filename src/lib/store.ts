@@ -33,6 +33,8 @@ export interface Page {
   adjust?: Adjust
   /** The AI result before adjustments, so they can be changed without running the model again. */
   enhanced?: Blob
+  /** How far `enhanced` is turned. Missing on older pages, where it is turned like the page. */
+  enhancedRotation?: Rotation
   /** Set when the AI result keeps the colors of a card, which it did not do before 0.11.0. */
   cardColors?: boolean
   /** The finished page, as JPEG. */

@@ -5,7 +5,7 @@ import { fullAdjust, NO_ADJUST, type Adjust } from '../imaging/adjust'
 import { detectPhoto, render } from '../imaging/client'
 import type { Look } from '../imaging/enhance'
 import { FULL_QUAD, type Rotation } from '../imaging/types'
-import type { RenderOptions } from '../imaging/worker'
+import type { RenderOptions, Turned } from '../imaging/worker'
 import { enhancePage, rememberEnhanced, renderPage, type Edit } from '../lib/pages'
 import { back, go } from '../lib/router'
 import { deleteDoc, getDoc, getPage, removePage, updatePage, type Page } from '../lib/store'
@@ -94,6 +94,12 @@ function CropStep({ page, edit, setEdit }: StepProps) {
       : 'Sesuaikan sudut dokumen',
   )
 
+  // Decoding the photo takes a while on a phone. Done now, the new crop shows sooner.
+  useEffect(() => {
+    const { id: key, photo, corners } = page
+    render({ key, photo, corners, rotation: 0, filter: 'original', maxSide: 360 }).catch(console.error)
+  }, [page])
+
   async function detect() {
     const corners = await detectPhoto(page.id, page.photo).catch(() => null)
     if (corners) setEdit({ ...edit, corners })
@@ -144,38 +150,29 @@ function FilterStep({ page, edit, setEdit, knownPages }: StepProps & { knownPage
   const [adjusting, setAdjusting] = useState(false)
   /** Set while the AI model works. */
   const [progress, setProgress] = useState<Progress>()
-  /** The AI result for the current crop and rotation. */
-  const [enhanced, setEnhanced] = useState<Blob>()
+  /** The AI result for the current crop. */
+  const [enhanced, setEnhanced] = useState<Turned>()
   const { corners, rotation, filter, adjust } = edit
   const waitingForAi = filter === 'ai' && !enhanced
 
-  useEffect(() => {
-    let stopped = false
-    render({ key: page.id, photo: page.photo, corners, rotation, filter: 'original', maxSide: PREVIEW_SIDE }).then(
-      (r) => !stopped && setOriginal(r.blob),
-      console.error,
-    )
-    return () => {
-      stopped = true
-    }
-  }, [page, corners, rotation])
-
+  const turnedTo = useRef(rotation)
+  turnedTo.current = rotation
   useEffect(() => {
     if (filter !== 'ai') return
     let stopped = false
     let cleaningSince = 0
     setError(undefined)
-    enhancePage(page.id, page.photo, { corners, rotation }, (p) => {
+    // Turning the page does not run the model again, the result is turned instead.
+    enhancePage(page.id, page.photo, { corners, rotation: turnedTo.current }, (p) => {
       if (stopped) return
       if (p.stage === 'clean' && p.fraction === 0) cleaningSince = performance.now()
       setProgress(p)
     }).then(
-      (blob) => {
+      (image) => {
         if (stopped) return
         if (cleaningSince) rememberTime(performance.now() - cleaningSince)
         setProgress(undefined)
-        setEnhanced(blob)
-        setPreviews((p) => ({ ...p, ai: blob }))
+        setEnhanced(image)
       },
       (e) => {
         if (stopped || e instanceof Cancelled) return
@@ -190,11 +187,12 @@ function FilterStep({ page, edit, setEdit, knownPages }: StepProps & { knownPage
       setProgress(undefined)
       setEnhanced(undefined)
     }
-  }, [page, corners, rotation, filter])
+  }, [page, corners, filter])
 
   // While a slider moves, only the newest position is drawn. Older ones are skipped.
   const wanted = useRef<RenderOptions>(undefined)
   const drawing = useRef(false)
+  const drawn = useRef(false)
   useEffect(() => {
     const base = { key: page.id, photo: page.photo, corners, rotation, maxSide: PREVIEW_SIDE }
     wanted.current = waitingForAi
@@ -207,6 +205,12 @@ function FilterStep({ page, edit, setEdit, knownPages }: StepProps & { knownPage
         while (wanted.current) {
           const next = wanted.current
           wanted.current = undefined
+          // Sharpening takes the longest. After a new crop, show the page before that is done.
+          if (next.adjust?.sharpness && next.corners !== page.corners && !drawn.current) {
+            setShown((await render({ ...next, adjust: { ...next.adjust, sharpness: 0 } })).blob)
+            drawn.current = true
+            if (wanted.current) continue
+          }
           setShown((await render(next)).blob)
         }
       } catch (e) {
@@ -222,13 +226,32 @@ function FilterStep({ page, edit, setEdit, knownPages }: StepProps & { knownPage
   // The model takes a lot of memory, so let go of it when leaving the editor.
   useEffect(() => release, [])
 
+  // The button of the AI filter keeps its picture after switching to another filter.
+  const cleaned = useRef<Turned>(undefined)
+  useEffect(() => {
+    if (!enhanced) return
+    cleaned.current = enhanced
+    let stopped = false
+    render({ key: page.id, photo: page.photo, corners, rotation: turnedTo.current, filter: 'ai', enhanced, maxSide: 360 }).then(
+      (r) => !stopped && setPreviews((p) => ({ ...p, ai: r.blob })),
+      console.error,
+    )
+    return () => {
+      stopped = true
+    }
+  }, [page, corners, enhanced])
+
   useEffect(() => {
     let stopped = false
+    // One at a time and after the page itself, so that never has to wait for more than one of these.
     const load = async () => {
-      setPreviews((p) => ({ ai: p.ai }))
+      const base = { key: page.id, photo: page.photo, corners, rotation }
+      const plain = await render({ ...base, filter: 'original', maxSide: PREVIEW_SIDE })
+      if (stopped) return
+      setOriginal(plain.blob)
       for (const id of LOOKS) {
-        if (id === 'ai') continue
-        const r = await render({ key: page.id, photo: page.photo, corners, rotation, filter: id, maxSide: 360 })
+        if (id === 'ai' && !cleaned.current) continue
+        const r = await render({ ...base, filter: id, enhanced: id === 'ai' ? cleaned.current : undefined, maxSide: 360 })
         if (stopped) return
         setPreviews((p) => ({ ...p, [id]: r.blob }))
       }

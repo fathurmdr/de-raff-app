@@ -2,6 +2,7 @@ import { enhance, type Progress } from '../enhance'
 import { mayBeCard } from '../enhance/colors'
 import { NO_ADJUST, isAdjusted, type Adjust } from '../imaging/adjust'
 import { detectPhoto, render } from '../imaging/client'
+import type { Turned } from '../imaging/worker'
 import { isCardShape, type Look } from '../imaging/enhance'
 import { FULL_QUAD, type Quad, type Rotation } from '../imaging/types'
 import { addPage, type Page } from './store'
@@ -24,7 +25,8 @@ export async function renderPage(key: string, photo: Blob, edit: Edit) {
   const page = await draw(PAGE_SIDE)
   return {
     ...edit,
-    enhanced: isAdjusted(edit.adjust) ? enhanced : undefined,
+    enhanced: isAdjusted(edit.adjust) ? enhanced?.blob : undefined,
+    enhancedRotation: enhanced?.rotation,
     cardColors: edit.filter === 'ai',
     result: page.blob,
     thumb: thumb.blob,
@@ -33,31 +35,37 @@ export async function renderPage(key: string, photo: Blob, edit: Edit) {
   }
 }
 
-let lastEnhanced: { key: string; blob: Blob } | null = null
-const enhancedKey = (key: string, { corners, rotation }: Pick<Edit, 'corners' | 'rotation'>) =>
-  JSON.stringify([key, corners, rotation])
+let lastEnhanced: { key: string; image: Turned } | null = null
+const enhancedKey = (key: string, corners: Quad) => JSON.stringify([key, corners])
 
 /** Reuses the saved AI result when a page is opened again, so the model need not run. */
 export function rememberEnhanced(page: Page) {
   // A card that was bleached by an older version is done again.
   if (mayBeCard(page.width, page.height) && !page.cardColors) return
-  if (page.filter === 'ai') lastEnhanced = { key: enhancedKey(page.id, page), blob: page.enhanced ?? page.result }
+  if (page.filter !== 'ai') return
+  const image = page.enhanced
+    ? { blob: page.enhanced, rotation: page.enhancedRotation ?? page.rotation }
+    : { blob: page.result, rotation: page.rotation }
+  lastEnhanced = { key: enhancedKey(page.id, page.corners), image }
 }
 
-/** Full size AI version of a page. The last one is kept, so saving after a preview is instant. */
+/**
+ * Full size AI version of a page. The last one is kept, so saving after a preview is instant,
+ * and turning the page only turns the result.
+ */
 export async function enhancePage(
   key: string,
   photo: Blob,
   { corners, rotation }: Pick<Edit, 'corners' | 'rotation'>,
   onProgress?: (progress: Progress) => void,
-): Promise<Blob> {
-  const id = enhancedKey(key, { corners, rotation })
-  if (lastEnhanced?.key === id) return lastEnhanced.blob
+): Promise<Turned> {
+  const id = enhancedKey(key, corners)
+  if (lastEnhanced?.key === id) return lastEnhanced.image
   onProgress?.({ stage: 'start', fraction: 0 })
   const flat = await render({ key, photo, corners, rotation, filter: 'original', maxSide: PAGE_SIDE, quality: 0.95 })
-  const blob = await enhance(flat.blob, onProgress)
-  lastEnhanced = { key: id, blob }
-  return blob
+  const image = { blob: await enhance(flat.blob, onProgress), rotation }
+  lastEnhanced = { key: id, image }
+  return image
 }
 
 /** Turns a photo into a finished page: finds the edges, straightens, cleans up, saves. */

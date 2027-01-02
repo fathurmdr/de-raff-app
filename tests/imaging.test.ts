@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest'
 import { detectDocument } from '../src/imaging/detect'
 import { applyAdjust, NO_ADJUST } from '../src/imaging/adjust'
 import { filters, isCardShape } from '../src/imaging/enhance'
-import { distance, estimateAspect, isConvex, rotateQuad } from '../src/imaging/geometry'
+import { distance, estimateAspect, isConvex, rotateRaster } from '../src/imaging/geometry'
 import { createRaster, type Quad } from '../src/imaging/types'
 import { warp } from '../src/imaging/warp'
 import { photo } from './synthetic'
@@ -57,11 +57,19 @@ describe('geometry', () => {
     expect(estimateAspect(q, 3000, 4000)).toBeCloseTo(210 / 297, 2)
   })
 
-  test('rotating clockwise moves the bottom left corner to the top left', () => {
-    const q = quad(0, 0, 1, 0, 1, 1, 0, 1)
-    expect(rotateQuad(q, 90)[0]).toEqual({ x: 0, y: 1 })
-    expect(rotateQuad(q, 180)[0]).toEqual({ x: 1, y: 1 })
-    expect(rotateQuad(q, 270)[0]).toEqual({ x: 1, y: 0 })
+  test('rotating turns the picture clockwise', () => {
+    // 1 2 3
+    // 4 5 6
+    const img = createRaster(3, 2)
+    for (let i = 0; i < 6; i++) img.data.fill(i + 1, i * 4, i * 4 + 4)
+    const turned = (r: 0 | 90 | 180 | 270) => {
+      const { width, height, data } = rotateRaster(img, r)
+      return [width, height, ...data.filter((_, i) => i % 4 === 0)]
+    }
+    expect(turned(0)).toEqual([3, 2, 1, 2, 3, 4, 5, 6])
+    expect(turned(90)).toEqual([2, 3, 4, 1, 5, 2, 6, 3])
+    expect(turned(180)).toEqual([3, 2, 6, 5, 4, 3, 2, 1])
+    expect(turned(270)).toEqual([2, 3, 3, 6, 2, 5, 1, 4])
   })
 
   test('rejects an outline that crosses itself', () => {
