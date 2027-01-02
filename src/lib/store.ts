@@ -14,9 +14,11 @@ export interface Doc {
   pageIds: string[]
   /** Set between tapping Hapus and the end of the time to undo it. Such a document is not listed. */
   deletedAt?: number
+  /** The page deleted last, while it can still be brought back. It is not in `pageIds`. */
+  deletedPage?: { id: string; index: number; at: number }
 }
 
-/** How long a deleted document can be brought back. */
+/** How long a deleted document or page can be brought back. */
 export const UNDO_MS = 6000
 
 export interface Page {
@@ -61,6 +63,8 @@ export async function listDocs(): Promise<{ doc: Doc; cover?: Blob }[]> {
   // another tab where that time is still running.
   const expired = all.filter((doc) => doc.deletedAt && doc.deletedAt < Date.now() - 2 * UNDO_MS)
   await Promise.all(expired.map((doc) => deleteDoc(doc.id)))
+  const stale = all.filter((doc) => doc.deletedPage && doc.deletedPage.at < Date.now() - 2 * UNDO_MS)
+  await Promise.all(stale.map((doc) => forgetPage(doc.id)))
   const docs = all.filter((doc) => !doc.deletedAt).sort((a, b) => b.updatedAt - a.updatedAt)
   return Promise.all(
     docs.map(async (doc) => ({ doc, cover: (await d.get('pages', doc.pageIds[0]))?.thumb })),
@@ -130,6 +134,7 @@ export async function deleteDoc(id: string) {
   const doc = await tx.objectStore('docs').get(id)
   await Promise.all([
     ...(doc?.pageIds ?? []).map((p) => tx.objectStore('pages').delete(p)),
+    doc?.deletedPage && tx.objectStore('pages').delete(doc.deletedPage.id),
     tx.objectStore('docs').delete(id),
     tx.done,
   ])
@@ -140,17 +145,46 @@ export async function deleteAllDocs() {
   await Promise.all([tx.objectStore('docs').clear(), tx.objectStore('pages').clear(), tx.done])
 }
 
-/** Removes one page. A document without pages is removed too. Returns true in that case. */
-export async function deletePage(docId: string, pageId: string): Promise<boolean> {
+/**
+ * Takes a page out of its document. `restorePage` brings it back, `forgetPage` makes it final.
+ * Only the last page can come back. The only page of a document is not removed: delete the document.
+ */
+export async function removePage(docId: string, pageId: string) {
   const tx = (await db()).transaction(['docs', 'pages'], 'readwrite')
-  const docs = tx.objectStore('docs')
-  const doc = await docs.get(docId)
-  await tx.objectStore('pages').delete(pageId)
-  const pageIds = doc?.pageIds.filter((p) => p !== pageId) ?? []
-  if (doc && pageIds.length) await docs.put({ ...doc, pageIds, updatedAt: Date.now() })
-  else await docs.delete(docId)
+  const doc = await tx.objectStore('docs').get(docId)
+  const index = doc?.pageIds.indexOf(pageId) ?? -1
+  if (doc && index >= 0 && doc.pageIds.length > 1) {
+    if (doc.deletedPage) await tx.objectStore('pages').delete(doc.deletedPage.id)
+    const now = Date.now()
+    await tx.objectStore('docs').put({
+      ...doc,
+      pageIds: doc.pageIds.filter((p) => p !== pageId),
+      deletedPage: { id: pageId, index, at: now },
+      updatedAt: now,
+    })
+  }
   await tx.done
-  return pageIds.length === 0
+}
+
+export async function restorePage(docId: string) {
+  const tx = (await db()).transaction('docs', 'readwrite')
+  const doc = await tx.store.get(docId)
+  if (doc?.deletedPage) {
+    const { id, index } = doc.deletedPage
+    const pageIds = [...doc.pageIds.slice(0, index), id, ...doc.pageIds.slice(index)]
+    await tx.store.put({ ...doc, pageIds, deletedPage: undefined, updatedAt: Date.now() })
+  }
+  await tx.done
+}
+
+export async function forgetPage(docId: string) {
+  const tx = (await db()).transaction(['docs', 'pages'], 'readwrite')
+  const doc = await tx.objectStore('docs').get(docId)
+  if (doc?.deletedPage) {
+    await tx.objectStore('pages').delete(doc.deletedPage.id)
+    await tx.objectStore('docs').put({ ...doc, deletedPage: undefined })
+  }
+  await tx.done
 }
 
 function defaultName(time: number) {

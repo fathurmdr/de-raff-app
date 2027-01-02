@@ -1,4 +1,4 @@
-import { ArrowLeft, Check, ChevronLeft, ChevronRight, Crop, ImageDown, Maximize, RotateCw, ScanLine, SlidersHorizontal, Sparkles } from 'lucide-react'
+import { ArrowLeft, Check, ChevronLeft, ChevronRight, Crop, ImageDown, Maximize, RotateCw, ScanLine, SlidersHorizontal, Sparkles, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Cancelled, cancelEnhance, downloadSize, isDownloaded, release, type Progress } from '../enhance'
 import { NO_ADJUST, type Adjust } from '../imaging/adjust'
@@ -8,7 +8,7 @@ import { FULL_QUAD, type Rotation } from '../imaging/types'
 import type { RenderOptions } from '../imaging/worker'
 import { enhancePage, rememberEnhanced, renderPage, type Edit } from '../lib/pages'
 import { back, go } from '../lib/router'
-import { getDoc, getPage, updatePage, type Page } from '../lib/store'
+import { deleteDoc, getDoc, getPage, removePage, updatePage, type Page } from '../lib/store'
 import { AdjustPanel } from './AdjustPanel'
 import { AiProgress, rememberTime } from './AiProgress'
 import { BlobImage, Busy, Sheet, useBlobUrl } from './common'
@@ -140,6 +140,7 @@ function FilterStep({ page, edit, setEdit, knownPages }: StepProps & { knownPage
   const [image, setImage] = useState<{ name: string } & Pick<Page, 'result' | 'width' | 'height'>>()
   const [error, setError] = useState<string>()
   const [askDownload, setAskDownload] = useState(false)
+  const [askDelete, setAskDelete] = useState(false)
   const [adjusting, setAdjusting] = useState(false)
   /** Set while the AI model works. */
   const [progress, setProgress] = useState<Progress>()
@@ -329,6 +330,19 @@ function FilterStep({ page, edit, setEdit, knownPages }: StepProps & { knownPage
     onPrevious: before ? () => void turn(-1) : undefined,
   })
 
+  /** The document shows next, with a button to undo this. */
+  async function remove() {
+    // A document can't be empty, so then this is about the document.
+    if (pages.length === 1) return setAskDelete(true)
+    try {
+      await removePage(page.docId, page.id)
+      go({ screen: 'doc', docId: page.docId }, { replace: true })
+    } catch (e) {
+      console.error(e)
+      setError('Halaman gagal dihapus. Coba lagi.')
+    }
+  }
+
   async function save() {
     setSaving('page')
     setError(undefined)
@@ -349,6 +363,14 @@ function FilterStep({ page, edit, setEdit, knownPages }: StepProps & { knownPage
           <ArrowLeft />
         </button>
         <p role="status">{error}</p>
+        <button
+          className="icon-button"
+          aria-label="Hapus halaman"
+          disabled={saving !== undefined || pages.length === 0}
+          onClick={() => void remove()}
+        >
+          <Trash2 />
+        </button>
         <button
           className="icon-button"
           aria-label="Simpan atau bagikan gambar"
@@ -457,6 +479,22 @@ function FilterStep({ page, edit, setEdit, knownPages }: StepProps & { knownPage
           <Check aria-hidden /> Simpan
         </button>
       </footer>
+      {askDelete && (
+        <Sheet title="Hapus dokumen ini?" onClose={() => setAskDelete(false)}>
+          <p>Dokumen ini hanya punya satu halaman. Halaman dan foto aslinya akan dihapus dari perangkat ini.</p>
+          <div className="sheet-actions">
+            <form method="dialog">
+              <button className="button">Batal</button>
+            </form>
+            <button
+              className="button danger"
+              onClick={() => void deleteDoc(page.docId).then(() => go({ screen: 'home' }, { replace: true }))}
+            >
+              Hapus dokumen
+            </button>
+          </div>
+        </Sheet>
+      )}
       {askDownload && (
         <Sheet title="Unduh model AI?" onClose={() => setAskDownload(false)}>
           <p>
