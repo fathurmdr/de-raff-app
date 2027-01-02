@@ -1,5 +1,6 @@
 import type { Raster } from '../imaging/types'
 import { activeModel } from './active'
+import { keepCardColors } from './colors'
 import { fetchFiles } from './files'
 import type { Enhance } from './model'
 
@@ -30,9 +31,8 @@ self.onmessage = async (event: MessageEvent<Blob>) => {
     const ctx = canvas.getContext('2d', { willReadFrequently: true })!
     ctx.drawImage(bitmap, 0, 0)
     bitmap.close()
-    const result = await enhance(ctx.getImageData(0, 0, canvas.width, canvas.height) as Raster, (fraction) =>
-      report('clean', fraction),
-    )
+    const page = ctx.getImageData(0, 0, canvas.width, canvas.height) as Raster
+    const result = keepCardColors(page, await enhance(page, (fraction) => report('clean', fraction)))
     ctx.putImageData(new ImageData(result.data, result.width, result.height), 0, 0)
     send({ type: 'done', blob: await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.85 }) })
   } catch (error) {

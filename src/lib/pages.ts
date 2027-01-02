@@ -1,4 +1,5 @@
 import { enhance, type Progress } from '../enhance'
+import { mayBeCard } from '../enhance/colors'
 import { NO_ADJUST, isAdjusted, type Adjust } from '../imaging/adjust'
 import { detectPhoto, render } from '../imaging/client'
 import { isCardShape, type Look } from '../imaging/enhance'
@@ -24,6 +25,7 @@ export async function renderPage(key: string, photo: Blob, edit: Edit) {
   return {
     ...edit,
     enhanced: isAdjusted(edit.adjust) ? enhanced : undefined,
+    cardColors: edit.filter === 'ai',
     result: page.blob,
     thumb: thumb.blob,
     width: page.width,
@@ -37,6 +39,8 @@ const enhancedKey = (key: string, { corners, rotation }: Pick<Edit, 'corners' | 
 
 /** Reuses the saved AI result when a page is opened again, so the model need not run. */
 export function rememberEnhanced(page: Page) {
+  // A card that was bleached by an older version is done again.
+  if (mayBeCard(page.width, page.height) && !page.cardColors) return
   if (page.filter === 'ai') lastEnhanced = { key: enhancedKey(page.id, page), blob: page.enhanced ?? page.result }
 }
 

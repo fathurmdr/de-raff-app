@@ -307,7 +307,10 @@ function brighten(img: Raster): Raster {
 }
 
 /** True for the shape of ID cards, licenses and bank cards (ISO ID-1, 85.6 x 54 mm). */
-export function isCardShape(width: number, height: number): boolean {
+export const isCardShape = (width: number, height: number): boolean => cardRatioError(width, height) < 0.035
+
+/** How far the shape is from that of a card: 0.1 is 10% too long or too short. */
+export function cardRatioError(width: number, height: number): number {
   const ratio = Math.max(width, height) / Math.min(width, height)
-  return Math.abs(ratio / (85.6 / 53.98) - 1) < 0.035
+  return Math.abs(ratio / (85.6 / 53.98) - 1)
 }
