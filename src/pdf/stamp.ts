@@ -153,48 +153,12 @@ export function paintWatermark(text: string, strength: Strength, random: () => n
   }
 }
 
-/**
- * The signature, with small text running through it when `guard` is given. The text names what
- * the signature was for, so a cut-out copy still carries it.
- */
-export function paintSignature(
-  image: HTMLCanvasElement,
-  spot: Spot,
-  guard?: string,
-  random: () => number = Math.random,
-): Paint {
+export function paintSignature(image: HTMLCanvasElement, spot: Spot): Paint {
   return (ctx, width, height) => {
-    const x = spot.x * width
-    const y = spot.y * height
     const w = spot.w * width
-    const h = (w * image.height) / image.width
     ctx.save()
     ctx.imageSmoothingQuality = 'high'
-    ctx.drawImage(image, x, y, w, h)
-    if (guard) {
-      const size = Math.max(width / 110, Math.min(h / 5, width / 60))
-      ctx.beginPath()
-      ctx.rect(x, y, w, h)
-      ctx.clip()
-      ctx.font = `600 ${size}px system-ui, sans-serif`
-      ctx.textBaseline = 'middle'
-      ctx.translate(x + w / 2, y + h / 2)
-      ctx.rotate(-0.12)
-      const reach = Math.hypot(w, h) / 2
-      const line = `${guard}  •  `
-      const step = ctx.measureText(line).width
-      for (let row = -Math.ceil(reach / (size * 2)); row * size * 2 <= reach; row++) {
-        for (let at = -reach - random() * step; at < reach; at += step) {
-          ctx.globalAlpha = 0.38 + random() * 0.12
-          // White through the ink, grey next to it: both are needed to repair a clean copy.
-          ctx.strokeStyle = '#fff'
-          ctx.lineWidth = size / 7
-          ctx.strokeText(line, at, row * size * 2)
-          ctx.fillStyle = '#5d616b'
-          ctx.fillText(line, at, row * size * 2)
-        }
-      }
-    }
+    ctx.drawImage(image, spot.x * width, spot.y * height, w, (w * image.height) / image.width)
     ctx.restore()
   }
 }

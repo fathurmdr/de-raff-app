@@ -24,6 +24,8 @@ interface Incoming {
 export function usePdfInput(onOpen: (pdf: OpenPdf) => void) {
   const [queue, setQueue] = useState<Incoming[]>([])
   const [asking, setAsking] = useState<{ wrong: boolean }>()
+  /** Open, but waiting for a yes, because its seal won't survive. */
+  const [sealed, setSealed] = useState<OpenPdf>()
   const [error, setError] = useState<string>()
   const opened = useRef(onOpen)
   useEffect(() => {
@@ -35,6 +37,8 @@ export function usePdfInput(onOpen: (pdf: OpenPdf) => void) {
     try {
       const pdf = await openPdf(item.file, item.name, password)
       setAsking(undefined)
+      const { hasSeal } = await import('../../pdf/seal')
+      if (await hasSeal(item.file)) return setSealed(pdf)
       opened.current(pdf)
       setQueue((q) => q.slice(1))
     } catch (e) {
@@ -64,7 +68,27 @@ export function usePdfInput(onOpen: (pdf: OpenPdf) => void) {
     if (file) add([file])
   }, [add])
 
-  const prompt = current && asking && (
+  function answer(yes: boolean) {
+    setSealed(undefined)
+    if (yes) opened.current(sealed!)
+    else closePdf(sealed!)
+    setQueue((q) => q.slice(1))
+  }
+
+  const prompt = sealed ? (
+    <Sheet title="PDF ini punya segel digital" onClose={() => answer(false)}>
+      <p>
+        {sealed.name}.pdf berisi segel, misalnya e-meterai atau tanda tangan digital. Segel itu tidak berlaku lagi di hasil
+        yang dibuat di sini. File aslinya tidak berubah.
+      </p>
+      <button className="button primary" onClick={() => answer(true)}>
+        Tetap lanjut
+      </button>
+      <button className="button" onClick={() => answer(false)}>
+        Batal
+      </button>
+    </Sheet>
+  ) : current && asking && (
     <PasswordPrompt
       key={current.name}
       name={current.name}
@@ -76,7 +100,7 @@ export function usePdfInput(onOpen: (pdf: OpenPdf) => void) {
       }}
     />
   )
-  return { add, error, setError, prompt, opening: Boolean(current) && !asking }
+  return { add, error, setError, prompt, opening: Boolean(current) && !asking && !sealed }
 }
 
 function PasswordPrompt(props: {
@@ -115,13 +139,24 @@ function PasswordPrompt(props: {
 }
 
 /** The first step of a tool: a PDF from the device, or a scan saved in the app. */
-export function PickPdf({ input, multiple, hint }: { input: ReturnType<typeof usePdfInput>; multiple?: boolean; hint: string }) {
+export function PickPdf({
+  input,
+  multiple,
+  hint,
+  children,
+}: {
+  input: ReturnType<typeof usePdfInput>
+  multiple?: boolean
+  hint: string
+  children?: ReactNode
+}) {
   return (
     <>
       <main className="content">
         <div className="empty">
           <FileText size={56} strokeWidth={1.25} aria-hidden />
           <p>{hint}</p>
+          {children}
           {input.opening && <p role="status">Membuka file</p>}
           {input.error && (
             <p role="alert" className="error-text">
@@ -390,11 +425,19 @@ export function Options<T extends string>(props: {
   )
 }
 
-export function SafeSwitch({ on, onChange, children }: { on: boolean; onChange: (on: boolean) => void; children: ReactNode }) {
+interface SwitchProps {
+  on: boolean
+  onChange: (on: boolean) => void
+  children: ReactNode
+}
+
+export const SafeSwitch = (props: SwitchProps) => <Switch title="Mode Aman" {...props} />
+
+export function Switch({ title, on, onChange, children }: SwitchProps & { title: string }) {
   return (
     <label className="switch">
       <span>
-        <strong>Mode Aman</strong>
+        <strong>{title}</strong>
         <small>{children}</small>
       </span>
       <input type="checkbox" role="switch" checked={on} onChange={(e) => onChange(e.target.checked)} />

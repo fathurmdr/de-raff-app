@@ -2,7 +2,6 @@ import ortLoaderUrl from 'onnxruntime-web/ort-wasm-simd-threaded.mjs?url'
 import ortWasmUrl from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url'
 import { createRaster, type Raster } from '../../../imaging/types'
 import type { EnhanceModel } from '../../model'
-import { shrink } from '../../resize'
 import drnetUrl from './drnet.onnx?url'
 import gcnetUrl from './gcnet.onnx?url'
 
@@ -58,6 +57,18 @@ const GCNET_SHARE = 0.33
 
 /** Longest side the networks see. At 2048 they start to wash out logos. */
 const WORK_SIZE = 1280
+
+function shrink(page: Raster, maxSide: number): Raster {
+  const scale = Math.min(1, maxSide / Math.max(page.width, page.height))
+  if (scale === 1) return page
+  const from = new OffscreenCanvas(page.width, page.height)
+  from.getContext('2d')!.putImageData(new ImageData(page.data, page.width, page.height), 0, 0)
+  const to = new OffscreenCanvas(Math.round(page.width * scale), Math.round(page.height * scale))
+  const ctx = to.getContext('2d')!
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(from, 0, 0, to.width, to.height)
+  return ctx.getImageData(0, 0, to.width, to.height) as Raster
+}
 
 /** The networks expect separate blue, green and red planes (0..1), padded to w x h. */
 function toPlanes(img: Raster, w: number, h: number, out: Float32Array) {

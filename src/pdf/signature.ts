@@ -26,6 +26,16 @@ export function trim(canvas: HTMLCanvasElement): Signature | null {
   return out
 }
 
+export async function fromImage(image: Blob): Promise<Signature> {
+  const bitmap = await createImageBitmap(image)
+  const canvas = document.createElement('canvas')
+  canvas.width = bitmap.width
+  canvas.height = bitmap.height
+  canvas.getContext('2d')!.drawImage(bitmap, 0, 0)
+  bitmap.close()
+  return canvas
+}
+
 /** Takes the ink from a photo of a signature on paper, and leaves out the paper and its shadows. */
 export async function fromPhoto(photo: Blob): Promise<Signature | null> {
   const bitmap = await createImageBitmap(photo)

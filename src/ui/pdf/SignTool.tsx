@@ -1,16 +1,32 @@
 import { ChevronLeft, ChevronRight, Copy, PenLine, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
-import type { OpenPdf } from '../../pdf/open'
-import type { Signature } from '../../pdf/signature'
+import { saveSignature } from '../../lib/signatures'
+import { toBlob, type OpenPdf } from '../../pdf/open'
+import { fromImage, type Signature } from '../../pdf/signature'
 import { paintSignature, stampFlat, stampLayer, type Spot } from '../../pdf/stamp'
 import { Busy, Sheet } from '../common'
-import { PickPdf, Problem, SafeSwitch, today, unlockedNote, usePageImage, useRun, useSinglePdf } from './parts'
+import { PickPdf, Problem, SafeSwitch, Switch, unlockedNote, usePageImage, useRun, useSinglePdf } from './parts'
 import { ResultView } from './ResultView'
+import { SavedSignatures, useSavedSignatures } from './SavedSignatures'
 import { SignaturePad } from './SignaturePad'
 
 export function SignTool() {
   const { pdf, input } = useSinglePdf()
-  return pdf ? <Sign pdf={pdf} /> : <PickPdf input={input} hint="Gambar tanda tangan di layar atau ambil dari foto." />
+  const { saved, reload } = useSavedSignatures()
+  const [managing, setManaging] = useState(false)
+  if (pdf) return <Sign pdf={pdf} />
+  return (
+    <>
+      <PickPdf input={input} hint="Gambar tanda tangan di layar atau ambil dari foto.">
+        {saved.length > 0 && (
+          <button className="pill" onClick={() => setManaging(true)}>
+            Tanda tangan tersimpan
+          </button>
+        )}
+      </PickPdf>
+      {managing && <SavedSignatures saved={saved} onChange={reload} onClose={() => setManaging(false)} />}
+    </>
+  )
 }
 
 const START: Spot = { x: 0.55, y: 0.72, w: 0.32 }
@@ -19,27 +35,38 @@ function Sign({ pdf }: { pdf: OpenPdf }) {
   const [signature, setSignature] = useState<Signature>()
   const [page, setPage] = useState(0)
   const [spots, setSpots] = useState<Record<number, Spot>>({})
-  const [sheet, setSheet] = useState<'pad' | 'save'>()
+  const [sheet, setSheet] = useState<'saved' | 'pad' | 'save'>()
   const [safe, setSafe] = useState(true)
-  const [purpose, setPurpose] = useState(`${pdf.name}, ${today()}`)
+  const [sealed, setSealed] = useState(true)
+  const { saved, reload } = useSavedSignatures()
+  const [notKept, setNotKept] = useState(false)
   const { run, busy, error, result, clear } = useRun()
   const signed = Object.keys(spots).map(Number)
-  const guard = safe ? purpose.trim() || undefined : undefined
+
+  const choose = () => setSheet(saved.length ? 'saved' : 'pad')
+  function use(made: Signature) {
+    setSignature(made)
+    if (!signed.length) setSpots({ [page]: START })
+    setSheet(undefined)
+  }
 
   const save = () =>
     run('Memasang tanda tangan', async (say) => {
       const paint = (ctx: CanvasRenderingContext2D, width: number, height: number, index: number) =>
-        paintSignature(signature!, spots[index], guard)(ctx, width, height, index)
+        paintSignature(signature!, spots[index])(ctx, width, height, index)
+      const stamped = safe
+        ? await stampFlat(pdf, signed, paint, (done) => say(`Halaman ${done + 1} dari ${signed.length}`))
+        : await stampLayer(pdf, signed, paint)
+      if (sealed) say('Memasang segel digital')
       return {
         name: `${pdf.name} ttd`,
-        file: safe
-          ? await stampFlat(pdf, signed, paint, (done) => say(`Halaman ${done + 1} dari ${signed.length}`))
-          : await stampLayer(pdf, signed, paint),
+        file: sealed ? await (await import('../../pdf/seal')).seal(stamped) : stamped,
         note: (
           <>
             {safe
               ? 'Tanda tangan sudah menyatu dengan halaman, tetapi gambar tetap bisa diedit. Kirim hanya ke orang yang kamu percaya.'
               : 'Tanpa Mode Aman, tanda tangan mudah diambil dari PDF ini.'}{' '}
+            {sealed && 'Segel digital terpasang dan rusak kalau file ini diubah atau diproses lagi.'}{' '}
             {pdf.wasLocked && unlockedNote}
           </>
         ),
@@ -49,14 +76,13 @@ function Sign({ pdf }: { pdf: OpenPdf }) {
   return (
     <>
       <main className="sign-main">
-        <Problem>{error}</Problem>
+        <Problem>{error ?? (notKept && 'Tanda tangan bisa dipakai, tetapi tidak bisa disimpan di browser ini.')}</Problem>
         <PageStage
           key={page}
           pdf={pdf}
           page={page}
           signature={signature}
           spot={spots[page]}
-          guard={guard}
           onMove={(spot) => setSpots({ ...spots, [page]: spot })}
         />
         {pdf.pageCount > 1 && (
@@ -80,12 +106,12 @@ function Sign({ pdf }: { pdf: OpenPdf }) {
       </main>
       <footer className="bar">
         {!signature ? (
-          <button className="button primary grow" onClick={() => setSheet('pad')}>
+          <button className="button primary grow" onClick={choose}>
             <PenLine aria-hidden /> Buat tanda tangan
           </button>
         ) : (
           <>
-            <button className="tool" onClick={() => setSheet('pad')}>
+            <button className="tool" onClick={choose}>
               <PenLine aria-hidden /> Ganti
             </button>
             {!spots[page] ? (
@@ -122,13 +148,29 @@ function Sign({ pdf }: { pdf: OpenPdf }) {
         )}
       </footer>
 
+      {sheet === 'saved' && (
+        <SavedSignatures
+          saved={saved}
+          onPick={(s) => void fromImage(s.image).then(use, console.error)}
+          onNew={() => setSheet('pad')}
+          onChange={reload}
+          onClose={() => setSheet(undefined)}
+        />
+      )}
       {sheet === 'pad' && (
         <SignaturePad
           onClose={() => setSheet(undefined)}
-          onDone={(made) => {
-            setSignature(made)
-            if (!signed.length) setSpots({ [page]: START })
-            setSheet(undefined)
+          onDone={(made, keep) => {
+            use(made)
+            setNotKept(false)
+            if (!keep) return
+            toBlob(made, 'image/png')
+              .then(saveSignature)
+              .then(reload)
+              .catch((e) => {
+                console.error(e)
+                setNotKept(true)
+              })
           }}
         />
       )}
@@ -137,13 +179,9 @@ function Sign({ pdf }: { pdf: OpenPdf }) {
           <SafeSwitch on={safe} onChange={setSafe}>
             Tanda tangan jadi lebih sulit diambil orang lain. Teks di halaman itu tidak bisa disalin lagi.
           </SafeSwitch>
-          {safe && (
-            <label className="field">
-              Tulisan kecil di atas tanda tangan
-              <input value={purpose} maxLength={80} enterKeyHint="done" onChange={(e) => setPurpose(e.target.value)} />
-              <small>Ikut terbawa kalau tanda tangan dipotong orang lain. Boleh dikosongkan.</small>
-            </label>
-          )}
+          <Switch title="Segel digital" on={sealed} onChange={setSealed}>
+            Perubahan setelah ini bisa diketahui lewat Cek keaslian.
+          </Switch>
           <button
             className="button primary"
             onClick={() => {
@@ -167,10 +205,9 @@ function PageStage(props: {
   page: number
   signature?: Signature
   spot?: Spot
-  guard?: string
   onMove: (spot: Spot) => void
 }) {
-  const { pdf, page, signature, spot, guard, onMove } = props
+  const { pdf, page, signature, spot, onMove } = props
   const canvas = useRef<HTMLCanvasElement>(null)
   const grip = useRef<{ x: number; y: number; from: Spot; resize: boolean }>(undefined)
   const image = usePageImage(pdf, page, 1400)
@@ -198,11 +235,8 @@ function PageStage(props: {
     if (el.height !== bitmap.height) el.height = bitmap.height
     const ctx = el.getContext('2d')!
     ctx.drawImage(bitmap, 0, 0)
-    if (signature && spot) {
-      let seed = 11
-      paintSignature(signature, spot, guard, () => (seed = (seed * 16807) % 2147483647) / 2147483647)(ctx, el.width, el.height, page)
-    }
-  }, [bitmap, signature, spot, guard, page])
+    if (signature && spot) paintSignature(signature, spot)(ctx, el.width, el.height, page)
+  }, [bitmap, signature, spot, page])
 
   /** Height as a fraction of the page height. */
   const tall = (w: number) => (signature && bitmap ? (w * bitmap.width * signature.height) / (signature.width * bitmap.height) : 0)

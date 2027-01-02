@@ -12,12 +12,19 @@ interface Dot {
 }
 
 /** Full screen, so there is room to sign with a finger. */
-export function SignaturePad({ onDone, onClose }: { onDone: (signature: Signature) => void; onClose: () => void }) {
+export function SignaturePad({
+  onDone,
+  onClose,
+}: {
+  onDone: (signature: Signature, keep: boolean) => void
+  onClose: () => void
+}) {
   const dialog = useRef<HTMLDialogElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const strokes = useRef<Dot[][]>([])
   const [ink, setInk] = useState<Ink>('Hitam')
   const [empty, setEmpty] = useState(true)
+  const [keep, setKeep] = useState(false)
   const [error, setError] = useState<string>()
 
   function paint(color: string) {
@@ -75,7 +82,7 @@ export function SignaturePad({ onDone, onClose }: { onDone: (signature: Signatur
     setError(undefined)
     try {
       const signature = await fromPhoto(file)
-      if (signature) return onDone(signature)
+      if (signature) return onDone(signature, keep)
       setError('Tanda tangan tidak terlihat di foto ini. Coba foto yang lebih dekat dan terang.')
     } catch (e) {
       console.error(e)
@@ -139,6 +146,13 @@ export function SignaturePad({ onDone, onClose }: { onDone: (signature: Signatur
             />
           ))}
         </div>
+        <div className="keep">
+          <label className="check">
+            <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />
+            Simpan di perangkat ini
+          </label>
+          {keep && <p className="quiet">Siapa pun yang membuka De Raff di perangkat ini bisa memakainya.</p>}
+        </div>
         <footer className="bar">
           <FileButton className="button" onFiles={([file]) => void usePhoto(file)}>
             <ImageUp aria-hidden /> Dari foto
@@ -148,7 +162,7 @@ export function SignaturePad({ onDone, onClose }: { onDone: (signature: Signatur
             disabled={empty}
             onClick={() => {
               const signature = trim(canvas.current!)
-              if (signature) onDone(signature)
+              if (signature) onDone(signature, keep)
             }}
           >
             Pakai

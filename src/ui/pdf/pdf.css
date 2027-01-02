@@ -810,3 +810,70 @@
   max-width: 100%;
   height: 30dvh;
 }
+
+/* Saved signatures. Always on paper white, because the ink is dark. */
+.saved-signature {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ink-card {
+  flex: 1;
+  min-width: 0;
+  height: 84px;
+  padding: 10px;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.ink-card img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.keep {
+  padding: 0 16px 4px;
+}
+
+.keep .quiet {
+  font-size: 0.875rem;
+}
+
+/* Cek keaslian */
+.verdict {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 28px 20px;
+  border-radius: 16px;
+  background: var(--surface);
+  text-align: center;
+}
+
+.verdict h2 {
+  font-size: 1.25rem;
+}
+
+.verdict-file {
+  color: var(--soft);
+  overflow-wrap: anywhere;
+}
+
+.verdict[data-verdict='intact'] svg {
+  padding: 8px;
+  border-radius: 50%;
+  background: var(--marker);
+  color: var(--on-marker);
+}
+
+.verdict[data-verdict='broken'] svg,
+.verdict[data-verdict='broken'] h2 {
+  color: var(--danger);
+}
+
+.seal-row {
+  padding: 14px 16px;
+}
