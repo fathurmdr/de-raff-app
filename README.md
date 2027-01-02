@@ -15,7 +15,8 @@ Yang sudah ada, semuanya dari kamera atau galeri:
 Tab Dokumen:
 
 - **PDF.** Gabung, pisah, atur halaman, kompres sampai ukuran tertentu, tanda tangan, watermark, dan
-  password (AES-256). Hasilnya bisa dilihat dulu sebelum disimpan.
+  password (AES-256). Hasilnya bisa dilihat dulu sebelum disimpan. Tanda tangan bisa disimpan di perangkat.
+- **Segel digital dan Cek keaslian.** PDF yang ditandatangani disegel, jadi ketahuan kalau diubah setelahnya.
 - **Gambar.** Kompres sampai ukuran tertentu, ubah format (JPG, PNG, WebP), dan gambar ke PDF.
 
 Bisa di-install ke layar utama HP (PWA) dan jalan offline. Convert Word dan Excel menyusul.
@@ -62,6 +63,18 @@ nggak ada objek terpisah yang bisa dihapus atau disalin. Ini bikin susah, bukan 
 pun yang kelihatan di layar masih bisa di-screenshot atau diedit, jadi jangan diklaim "nggak
 bisa dihapus". Teks di halaman yang dilebur nggak bisa disalin lagi.
 
+## Segel digital
+
+Segelnya tanda tangan PDF standar (PKCS#7, RSA 2048, SHA-256) yang nutup seluruh isi file, jadi
+bisa dicek juga di Adobe Acrobat atau `pdfsig`. Kuncinya dibikin baru buat tiap file dan langsung
+dibuang. Segel ngebuktiin file nggak berubah, **bukan** siapa yang nyegel: siapa pun bisa ngubah
+PDF lalu masang segel baru, dan aplikasi lain bakal nampilin penanda tangannya sebagai tidak dikenal.
+
+Segel harus dipasang paling akhir (`src/pdf/seal.ts`). Fitur lain nulis ulang filenya, jadi segel
+yang sudah ada, termasuk e-meterai, nggak berlaku lagi di hasilnya. Pengguna dikasih tahu dulu.
+
+Cek keaslian nggak nyocokin sertifikat ke penerbitnya, karena itu butuh koneksi dan daftar penerbit.
+
 ## Nambah menu utama
 
 Tambahin satu entri di `TABS` (`src/ui/TabBar.tsx`), lalu pasang `<TabBar />` di bawah layar
@@ -93,3 +106,5 @@ Model dan library yang dipakai:
   [PDF.js](https://github.com/mozilla/pdf.js) (Apache 2.0),
   [pdf-lib](https://github.com/Hopding/pdf-lib) (MIT), dan
   [fflate](https://github.com/101arrowz/fflate) (MIT).
+- Segel digital: [PKI.js](https://github.com/PeculiarVentures/PKI.js) dan
+  [ASN1.js](https://github.com/PeculiarVentures/ASN1.js), dua-duanya BSD 3-Clause.

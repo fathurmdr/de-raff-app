@@ -8,6 +8,7 @@ import {
   Minimize2,
   RefreshCw,
   Scissors,
+  ShieldCheck,
   Signature,
   Stamp,
   X,
@@ -18,6 +19,7 @@ import { back, go } from '../../lib/router'
 import { handOver, type Carried } from './carry'
 import { TabBar } from '../TabBar'
 import { ArrangeTool } from './ArrangeTool'
+import { CheckTool } from './CheckTool'
 import { CompressTool } from './CompressTool'
 import { ImagesTool } from './ImagesTool'
 import { MergeTool } from './MergeTool'
@@ -43,6 +45,7 @@ const PDF_TOOLS: Tool[] = [
   { id: 'ttd', name: 'Tanda tangan', icon: Signature, view: SignTool },
   { id: 'watermark', name: 'Watermark', icon: Stamp, view: WatermarkTool },
   { id: 'password', name: 'Password', icon: FileLock2, view: PasswordTool },
+  { id: 'cek', name: 'Cek keaslian', icon: ShieldCheck, view: CheckTool },
 ]
 
 /** These start from pictures, so a PDF from another tool is of no use here. */
