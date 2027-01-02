@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
 import { applyAtFullSize } from '../src/enhance/models/gcdrnet'
+import { keepCardColors } from '../src/enhance/colors'
 import { createRaster } from '../src/imaging/types'
 
 test('puts the model output back at full size, in the right color order, with sharp text', () => {
@@ -29,4 +30,37 @@ test('keeps the model from making colors garish', () => {
   expect((r - b) / r).toBeLessThan(0.55)
   expect(r).toBeGreaterThan(g)
   expect(g).toBeGreaterThan(b)
+})
+
+/** A page with a background per column, some ink, and what a model makes of it: white with the same ink. */
+function printed(width: number, height: number, paper: (x: number) => number[]) {
+  const page = createRaster(width, height)
+  const cleaned = createRaster(width, height)
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const ink = y % 20 < 3 && x % 7 < 3
+      page.data.set([...(ink ? [40, 40, 42] : paper(x)), 255], (y * width + x) * 4)
+      cleaned.data.set(ink ? [20, 20, 20, 255] : [255, 255, 255, 255], (y * width + x) * 4)
+    }
+  }
+  return { page, cleaned }
+}
+const pixel = (r: { width: number; data: Uint8ClampedArray }, x: number, y: number) =>
+  [...r.data.slice((y * r.width + x) * 4, (y * r.width + x) * 4 + 3)]
+
+test('keeps the background color of an ID card, and its dark text', () => {
+  const { page, cleaned } = printed(856, 540, (x) => (x < 428 ? [150, 185, 200] : [185, 186, 188]))
+  const out = keepCardColors(page, cleaned)
+  const [r, , b] = pixel(out, 200, 10)
+  expect(b - r).toBeGreaterThan(30)
+  expect(b).toBeGreaterThan(210)
+  expect(Math.max(...pixel(out, 7, 1))).toBeLessThan(60)
+})
+
+test('leaves white paper white, whatever the light and the shape', () => {
+  for (const [w, h] of [[595, 842], [540, 856]]) {
+    // Warm light from one side.
+    const { page, cleaned } = printed(w, h, (x) => [200, 192, 176 + (8 * x) / w])
+    expect(pixel(keepCardColors(page, cleaned), 200, 10)).toEqual([255, 255, 255])
+  }
 })

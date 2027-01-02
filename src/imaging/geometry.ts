@@ -1,4 +1,4 @@
-import type { Point, Quad, Rotation } from './types'
+import { createRaster, type Point, type Quad, type Raster, type Rotation } from './types'
 
 export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
 
@@ -45,10 +45,19 @@ export function orderQuad(points: Point[]): Quad {
   return [0, 1, 2, 3].map((i) => sorted[(start + i) % 4]) as Quad
 }
 
-/** Rotating the output is the same as choosing a different corner as its top left. */
-export function rotateQuad(q: Quad, rotation: Rotation): Quad {
-  const shift = (4 - rotation / 90) % 4
-  return [0, 1, 2, 3].map((i) => q[(i + shift) % 4]) as Quad
+/** Turns a picture clockwise. */
+export function rotateRaster(img: Raster, rotation: Rotation): Raster {
+  if (rotation === 0) return img
+  const { width: w, height: h } = img
+  const out = rotation === 180 ? createRaster(w, h) : createRaster(h, w)
+  const from = new Uint32Array(img.data.buffer, img.data.byteOffset, w * h)
+  const to = new Uint32Array(out.data.buffer)
+  // Where the first pixel lands, and how far apart its neighbors to the right and below land.
+  const [start, right, down] = { 90: [h - 1, h, -1], 180: [w * h - 1, -1, -w], 270: [(w - 1) * h, -h, 1] }[rotation]
+  for (let y = 0; y < h; y++) {
+    for (let x = 0, t = start + y * down; x < w; x++, t += right) to[t] = from[y * w + x]
+  }
+  return out
 }
 
 /**

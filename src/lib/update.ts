@@ -14,6 +14,8 @@ let lastCheck = 0
 /** The new version, and the one the user said no to for now. */
 let found: ServiceWorker | undefined
 let dismissed: ServiceWorker | undefined
+/** The version that served this page. */
+let mine: ServiceWorker | null = null
 const listeners = new Set<() => void>()
 
 function set(next: UpdateStatus) {
@@ -25,7 +27,7 @@ function set(next: UpdateStatus) {
 function look() {
   // Without an active worker this is the very first install, not an update.
   if (!registration?.active) return
-  const { installing, waiting } = registration
+  const { installing, waiting, active } = registration
   if (installing) {
     set('downloading')
     installing.addEventListener('statechange', () => {
@@ -34,6 +36,10 @@ function look() {
     })
   } else if (waiting) {
     found = waiting
+    set('ready')
+  } else if (mine && active !== mine) {
+    // Another tab or the installed app has switched. This page only has to reload.
+    found = active
     set('ready')
   }
 }
@@ -76,17 +82,41 @@ export function dismissUpdate() {
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /** Switches to the version that is waiting, and reloads. Returns when that did not work out. */
-async function apply() {
+async function switchOver(patience: number) {
   const waiting = registration?.waiting
   // Another tab may have switched already. Then all that is left is to reload.
   if (!waiting) return location.reload()
   const reload = () => waiting.state === 'activated' && location.reload()
   waiting.addEventListener('statechange', reload)
   waiting.postMessage({ type: 'SKIP_WAITING' })
-  await pause(5000)
+  await pause(patience)
   // The browser may still switch minutes from now. By then a reload would cut off a scan.
   if (waiting.state === 'installed') waiting.removeEventListener('statechange', reload)
   look()
+}
+
+/**
+ * Updates because the user asked. Resolves to false when that did not work out.
+ *
+ * The browser only switches once the old version has finished all its work, in every tab and
+ * in the installed app. One request that hangs holds that up for minutes. Then the old version
+ * is signed off instead: the reload gets the new one from the internet, which installs itself
+ * again. Scans are in IndexedDB, which none of this touches.
+ */
+async function apply(): Promise<boolean> {
+  await switchOver(3000)
+  if (!registration?.waiting) return false
+  if (!registration?.waiting) return false
+  try {
+    // Offline, the old version is all there is. The question mark keeps it from answering itself.
+    const page = await fetch(`/index.html?new=${Date.now()}`, { cache: 'reload', signal: AbortSignal.timeout(8000) })
+    if (!page.ok || !(await registration.unregister())) return false
+  } catch {
+    return false
+  }
+  location.reload()
+  await pause(5000)
+  return false
 }
 
 /** Switches right after the app is opened, unless the user is already doing something. */
@@ -101,7 +131,7 @@ async function applyAtStart() {
   }
   await pause(1000)
   if (touched) look()
-  else await apply()
+  else await switchOver(5000)
 }
 
 /**
@@ -111,6 +141,7 @@ async function applyAtStart() {
  */
 export function startUpdates() {
   if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return
+  mine = navigator.serviceWorker.controller
   navigator.serviceWorker.register('/sw.js').then((r) => {
     registration = r
     lastCheck = Date.now()

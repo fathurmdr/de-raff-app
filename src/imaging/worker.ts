@@ -1,12 +1,19 @@
 import { detectDocument, DETECT_SIZE } from './detect'
 import { applyAdjust, NO_ADJUST, type Adjust } from './adjust'
+import { mix, sharpenText } from './sharpen'
 import { filters, type Look } from './enhance'
-import { rotateQuad, scaleQuad } from './geometry'
+import { rotateRaster, scaleQuad } from './geometry'
 import { warp } from './warp'
 import type { Quad, Raster, Rotation } from './types'
 
 /** Keeps memory in check on phones, and stays under the canvas size limit of iOS. */
 const MAX_SOURCE = 3600
+
+/** A picture that is turned by `rotation` compared to the crop. */
+export interface Turned {
+  blob: Blob
+  rotation: Rotation
+}
 
 export interface RenderOptions {
   /** Identifies the photo, so it is decoded only once while it is being edited. */
@@ -16,10 +23,8 @@ export interface RenderOptions {
   rotation: Rotation
   filter: Look
   adjust?: Adjust
-  /** The straightened page without grain, at rotation 0. Used instead of the photo when given. */
-  smoothed?: Blob
   /** The page as cleaned by the AI model. Needed for the 'ai' look. */
-  enhanced?: Blob
+  enhanced?: Turned
   maxSide: number
   /** JPEG quality, 0..1. */
   quality?: number
@@ -37,15 +42,27 @@ export interface Rendered {
 }
 
 let source: { key: string; raster: Raster } | null = null
-let flattened: { key: string; raster: Raster } | null = null
-/** Before manual adjustments, so moving a slider does not run the filter again. */
-let filtered: { key: string; raster: Raster } | null = null
+
+/** The straightened page in one size, and what the filters made of it. */
+interface Sheet {
+  key: string
+  plain: Raster
+  /**
+   * Before manual adjustments and before turning, so neither a slider nor the rotate button runs a
+   * filter again. Small sizes keep every look for the filter buttons, larger ones only the last
+   * and the untouched page.
+   */
+  looks: Map<string, { raster: Raster; sharpened?: Raster; enhanced?: Blob }>
+}
+const sheets = new Map<number, Sheet>()
+/** Sizes up to the preview are kept, sizes up to a thumbnail with every look. */
+const KEEP_SIDE = 1400
+const SMALL_SIDE = 480
 
 async function load(key: string, photo: Blob): Promise<Raster> {
   if (source?.key === key) return source.raster
   source = null
-  flattened = null
-  filtered = null
+  sheets.clear()
   const bitmap = await createImageBitmap(photo)
   const raster = read(bitmap, MAX_SOURCE)
   bitmap.close()
@@ -77,48 +94,47 @@ function detect(small: Raster): Quad | null {
 
 async function render(o: RenderOptions): Promise<Rendered> {
   const raster = await load(o.key, o.photo)
-  const flatKey = JSON.stringify([o.key, o.corners, o.rotation, o.maxSide, !!o.smoothed])
-  if (flattened?.key !== flatKey && o.smoothed) {
-    flattened = { key: flatKey, raster: await decodeRotated(o.smoothed, o.rotation, o.maxSide) }
-  } else if (flattened?.key !== flatKey) {
-    const quad = rotateQuad(scaleQuad(o.corners, raster.width, raster.height), o.rotation)
-    flattened = { key: flatKey, raster: warp(raster, quad, o.maxSide) }
+  const size = o.maxSide
+  const flatKey = JSON.stringify(o.corners)
+  let sheet = sheets.get(size)
+  if (sheet?.key !== flatKey) {
+    sheets.delete(size)
+    sheet = { key: flatKey, plain: warp(raster, scaleQuad(o.corners, raster.width, raster.height), size), looks: new Map() }
+    // A full size page takes too much memory to hold on to.
+    if (size <= KEEP_SIDE) sheets.set(size, sheet)
   }
-  const plain = flattened.raster
+  const { plain, looks } = sheet
   const adjust = o.adjust ?? NO_ADJUST
-  const lookKey = JSON.stringify([flatKey, o.filter, o.filter === 'bw' && adjust.weight])
-  if (filtered?.key !== lookKey) {
-    const raster = o.filter === 'ai' ? await decodeTo(o.enhanced, plain) : filters[o.filter](plain, adjust)
-    filtered = { key: lookKey, raster }
+  const lookKey = o.filter === 'bw' ? `bw ${adjust.weight}` : o.filter
+  let look = looks.get(lookKey)
+  if (!look || look.enhanced !== o.enhanced?.blob) {
+    // 'original' takes no extra memory, and is drawn in between for comparing.
+    if (size > SMALL_SIDE && o.filter !== 'original') for (const k of looks.keys()) if (k !== 'original') looks.delete(k)
+    const filtered = o.filter === 'ai' ? await decodeTo(o.enhanced, plain) : filters[o.filter](plain, adjust)
+    look = { raster: filtered, enhanced: o.enhanced?.blob }
+    looks.set(lookKey, look)
   }
   const gray = o.filter === 'gray' || o.filter === 'bw'
-  const result = applyAdjust(plain, filtered.raster, adjust, gray)
+  let result = look.raster
+  // Black and white has its own control for how heavy the text is.
+  if (adjust.sharpness && o.filter !== 'bw') result = mix(result, (look.sharpened ??= sharpenText(result)), adjust.sharpness)
+  result = rotateRaster(applyAdjust(plain, result, adjust, gray), o.rotation)
   const blob = await toCanvas(result).convertToBlob({ type: 'image/jpeg', quality: o.quality ?? 0.85 })
   return { blob, width: result.width, height: result.height }
 }
 
-async function decodeRotated(image: Blob, rotation: Rotation, maxSide: number): Promise<Raster> {
-  const bitmap = await createImageBitmap(image)
-  const sideways = rotation % 180 !== 0
-  const canvas = new OffscreenCanvas(sideways ? bitmap.height : bitmap.width, sideways ? bitmap.width : bitmap.height)
-  const ctx = canvas.getContext('2d')!
-  ctx.translate(canvas.width / 2, canvas.height / 2)
-  ctx.rotate((rotation * Math.PI) / 180)
-  ctx.drawImage(bitmap, -bitmap.width / 2, -bitmap.height / 2)
-  bitmap.close()
-  return read(canvas, maxSide)
-}
-
-/** Decodes an image at exactly the size of another one, so the two can be mixed. */
-async function decodeTo(image: Blob | undefined, { width, height }: Raster): Promise<Raster> {
+/** Decodes the AI result upright and at exactly the size of the page, so the two can be mixed. */
+async function decodeTo(image: Turned | undefined, { width, height }: Raster): Promise<Raster> {
   if (!image) throw new Error('Hasil AI belum ada')
-  const bitmap = await createImageBitmap(image)
-  const canvas = new OffscreenCanvas(width, height)
+  const sideways = image.rotation % 180 !== 0
+  const canvas = sideways ? new OffscreenCanvas(height, width) : new OffscreenCanvas(width, height)
   const ctx = canvas.getContext('2d', { willReadFrequently: true })!
   ctx.imageSmoothingQuality = 'high'
-  ctx.drawImage(bitmap, 0, 0, width, height)
+  const bitmap = await createImageBitmap(image.blob)
+  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
   bitmap.close()
-  return ctx.getImageData(0, 0, width, height) as Raster
+  const raster = ctx.getImageData(0, 0, canvas.width, canvas.height) as Raster
+  return rotateRaster(raster, ((360 - image.rotation) % 360) as Rotation)
 }
 
 async function handle(req: Request): Promise<unknown> {

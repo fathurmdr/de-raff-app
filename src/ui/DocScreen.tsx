@@ -1,7 +1,7 @@
 import { ArrowLeft, Camera, ChevronLeft, ChevronRight, ImageDown, Images, ListOrdered, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { back, go } from '../lib/router'
-import { deleteDoc, deletePage, getDoc, updateDoc } from '../lib/store'
+import { deleteDoc, forgetPage, getDoc, removePage, restorePage, UNDO_MS, updateDoc } from '../lib/store'
 import { BlobImage, Busy, FileButton, Sheet, useImport } from './common'
 import { ExportSheet } from './ExportSheet'
 import { ImageSheet, imageName } from './ImageSheet'
@@ -11,7 +11,7 @@ type Loaded = NonNullable<Awaited<ReturnType<typeof getDoc>>>
 export function DocScreen({ docId }: { docId: string }) {
   const [data, setData] = useState<Loaded | null>()
   const [arranging, setArranging] = useState(false)
-  const [sheet, setSheet] = useState<'export' | 'delete' | { deletePage: string } | { saveImage: number }>()
+  const [sheet, setSheet] = useState<'export' | 'delete' | { saveImage: number }>()
   const { progress, error, importFiles } = useImport(docId)
 
   const reload = useCallback(
@@ -25,6 +25,15 @@ export function DocScreen({ docId }: { docId: string }) {
   useEffect(() => {
     void reload()
   }, [reload])
+
+  // Also after deleting a page in the editor, which comes back here.
+  const deleted = data?.doc.deletedPage
+  useEffect(() => {
+    if (!deleted) return
+    const left = deleted.at + UNDO_MS - Date.now()
+    const timer = setTimeout(() => void forgetPage(docId).then(reload, console.error), Math.max(0, left))
+    return () => clearTimeout(timer)
+  }, [docId, deleted?.id, deleted?.at, reload])
 
   if (data === undefined) return <div className="screen" />
   if (data === null) {
@@ -42,6 +51,18 @@ export function DocScreen({ docId }: { docId: string }) {
   }
 
   const { doc, pages } = data
+
+  async function remove(pageId: string) {
+    // A document can't be empty, so this is about the document.
+    if (pages.length === 1) return setSheet('delete')
+    await removePage(doc.id, pageId).catch(console.error)
+    await reload()
+  }
+
+  async function undo() {
+    await restorePage(doc.id).catch(console.error)
+    await reload()
+  }
 
   async function rename(name: string) {
     const clean = name.trim()
@@ -115,7 +136,7 @@ export function DocScreen({ docId }: { docId: string }) {
                   <button
                     className="icon-button"
                     aria-label={`Hapus halaman ${i + 1}`}
-                    onClick={() => setSheet({ deletePage: page.id })}
+                    onClick={() => void remove(page.id)}
                   >
                     <Trash2 />
                   </button>
@@ -137,6 +158,13 @@ export function DocScreen({ docId }: { docId: string }) {
                     onClick={() => setSheet({ saveImage: i })}
                   >
                     <ImageDown aria-hidden /> Gambar
+                  </button>
+                  <button
+                    className="icon-button"
+                    aria-label={`Hapus halaman ${i + 1}`}
+                    onClick={() => void remove(page.id)}
+                  >
+                    <Trash2 />
                   </button>
                 </div>
               )}
@@ -160,7 +188,11 @@ export function DocScreen({ docId }: { docId: string }) {
       {sheet === 'export' && <ExportSheet name={doc.name} pages={pages} onClose={() => setSheet(undefined)} />}
       {sheet === 'delete' && (
         <Sheet title="Hapus dokumen ini?" onClose={() => setSheet(undefined)}>
-          <p>{pages.length} halaman dan foto aslinya akan dihapus dari perangkat ini.</p>
+          <p>
+            {pages.length === 1
+              ? 'Dokumen ini hanya punya satu halaman. Halaman dan foto aslinya akan dihapus dari perangkat ini.'
+              : `${pages.length} halaman dan foto aslinya akan dihapus dari perangkat ini.`}
+          </p>
           <div className="sheet-actions">
             <form method="dialog">
               <button className="button">Batal</button>
@@ -174,39 +206,23 @@ export function DocScreen({ docId }: { docId: string }) {
           </div>
         </Sheet>
       )}
-      {typeof sheet === 'object' && 'saveImage' in sheet && (
+      {typeof sheet === 'object' && (
         <ImageSheet
           name={imageName(doc.name, sheet.saveImage, pages.length)}
           page={pages[sheet.saveImage]}
           onClose={() => setSheet(undefined)}
         />
       )}
-      {typeof sheet === 'object' && 'deletePage' in sheet && (
-        <Sheet title="Hapus halaman ini?" onClose={() => setSheet(undefined)}>
-          <p>
-            {pages.length === 1
-              ? 'Ini satu-satunya halaman, jadi dokumennya ikut terhapus.'
-              : 'Foto aslinya ikut terhapus.'}
-          </p>
-          <div className="sheet-actions">
-            <form method="dialog">
-              <button className="button">Batal</button>
-            </form>
-            <button
-              className="button danger"
-              onClick={() =>
-                void deletePage(doc.id, sheet.deletePage).then((empty) => {
-                  setSheet(undefined)
-                  if (empty) back({ screen: 'home' })
-                  else void reload()
-                })
-              }
-            >
-              Hapus halaman
+      <div role="status">
+        {deleted && (
+          <div className="undo" key={deleted.id}>
+            <span>Halaman {deleted.index + 1} dihapus</span>
+            <button className="pill" onClick={() => void undo()}>
+              Urungkan
             </button>
           </div>
-        </Sheet>
-      )}
+        )}
+      </div>
       {progress && <Busy>{progress}</Busy>}
     </div>
   )

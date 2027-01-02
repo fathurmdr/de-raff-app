@@ -1,20 +1,21 @@
-import { ArrowLeft, Check, ChevronLeft, ChevronRight, Crop, Droplet, ImageDown, Maximize, RotateCw, ScanLine, SlidersHorizontal, Sparkles } from 'lucide-react'
+import { ArrowLeft, Check, ChevronLeft, ChevronRight, Crop, ImageDown, Maximize, RotateCw, ScanLine, SlidersHorizontal, Sparkles, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { Cancelled, cancelEnhance, checkModel, release, type Job, type Progress } from '../enhance'
-import { NO_ADJUST, type Adjust } from '../imaging/adjust'
+import { Cancelled, cancelEnhance, downloadSize, isDownloaded, release, type Progress } from '../enhance'
+import { fullAdjust, NO_ADJUST, type Adjust } from '../imaging/adjust'
 import { detectPhoto, render } from '../imaging/client'
 import type { Look } from '../imaging/enhance'
-import { FULL_QUAD, type Quad, type Rotation } from '../imaging/types'
-import type { RenderOptions } from '../imaging/worker'
-import { enhancePage, knownSmooth, rememberModels, renderPage, smoothPage, type Edit } from '../lib/pages'
+import { FULL_QUAD, type Rotation } from '../imaging/types'
+import type { RenderOptions, Turned } from '../imaging/worker'
+import { enhancePage, rememberEnhanced, renderPage, type Edit } from '../lib/pages'
 import { back, go } from '../lib/router'
-import { getDoc, getPage, updatePage, type Page } from '../lib/store'
+import { deleteDoc, getDoc, getPage, removePage, updatePage, type Page } from '../lib/store'
 import { AdjustPanel } from './AdjustPanel'
 import { AiProgress, rememberTime } from './AiProgress'
 import { BlobImage, Busy, Sheet, useBlobUrl } from './common'
 import { CropStage } from './CropStage'
 import { ImageSheet, imageName } from './ImageSheet'
 import { PageTrack, SLIDE_MS } from './PageTrack'
+import { TurningImage, type Picture } from './TurningImage'
 import { useSwipe } from './useSwipe'
 
 const LOOKS: Look[] = ['auto', 'color', 'ai', 'gray', 'bw', 'original']
@@ -35,8 +36,7 @@ const startEdit = (p: Page): Edit => ({
   corners: p.corners,
   rotation: p.rotation,
   filter: p.filter,
-  adjust: p.adjust ?? NO_ADJUST,
-  smooth: p.smoothed !== undefined,
+  adjust: fullAdjust(p.adjust),
 })
 
 export function EditScreen({ pageId, step }: { pageId: string; step: 'crop' | 'filter' }) {
@@ -51,7 +51,7 @@ export function EditScreen({ pageId, step }: { pageId: string; step: 'crop' | 'f
       (p) => {
         setPage(p ?? null)
         if (!p) return
-        rememberModels(p)
+        rememberEnhanced(p)
         setEdit(startEdit(p))
       },
       (e) => {
@@ -95,12 +95,15 @@ function CropStep({ page, edit, setEdit }: StepProps) {
       : 'Sesuaikan sudut dokumen',
   )
 
-  // A different crop needs the slow smoothing again, so that only happens when asked for.
-  const recrop = (corners: Quad) => setEdit({ ...edit, corners, smooth: false })
+  // Decoding the photo takes a while on a phone. Done now, the new crop shows sooner.
+  useEffect(() => {
+    const { id: key, photo, corners } = page
+    render({ key, photo, corners, rotation: 0, filter: 'original', maxSide: 360 }).catch(console.error)
+  }, [page])
 
   async function detect() {
     const corners = await detectPhoto(page.id, page.photo).catch(() => null)
-    if (corners) recrop(corners)
+    if (corners) setEdit({ ...edit, corners })
     setMessage(corners ? 'Dokumen terdeteksi' : 'Tepi dokumen tidak terdeteksi. Sesuaikan sudutnya.')
   }
 
@@ -113,7 +116,7 @@ function CropStep({ page, edit, setEdit }: StepProps) {
         <p role="status">{message}</p>
       </header>
       {src ? (
-        <CropStage src={src} corners={edit.corners} onChange={recrop} />
+        <CropStage src={src} corners={edit.corners} onChange={(corners) => setEdit({ ...edit, corners })} />
       ) : (
         <div className="crop-area" />
       )}
@@ -121,7 +124,7 @@ function CropStep({ page, edit, setEdit }: StepProps) {
         <button className="tool" onClick={() => void detect()}>
           <ScanLine aria-hidden /> Otomatis
         </button>
-        <button className="tool" onClick={() => recrop(FULL_QUAD)}>
+        <button className="tool" onClick={() => setEdit({ ...edit, corners: FULL_QUAD })}>
           <Maximize aria-hidden /> Semua
         </button>
         <button
@@ -137,81 +140,46 @@ function CropStep({ page, edit, setEdit }: StepProps) {
 
 function FilterStep({ page, edit, setEdit, knownPages }: StepProps & { knownPages?: Page[] }) {
   const [previews, setPreviews] = useState<Partial<Record<Look, Blob>>>({})
-  const [shown, setShown] = useState<Blob>(page.result)
-  const [original, setOriginal] = useState<Blob>()
+  /** Quarter turns since this screen opened. */
+  const [turn, setTurn] = useState(0)
+  const [shown, setShown] = useState<Picture>(() => ({
+    blob: page.result,
+    // Already turned, but not saved yet, when coming back from the crop screen.
+    turn: -((edit.rotation - page.rotation + 360) % 360) / 90,
+  }))
+  const [original, setOriginal] = useState<Picture>()
   const [comparing, setComparing] = useState(false)
   const [saving, setSaving] = useState<'page' | 'image'>()
   const [image, setImage] = useState<{ name: string } & Pick<Page, 'result' | 'width' | 'height'>>()
   const [error, setError] = useState<string>()
-  const [ask, setAsk] = useState<{ job: Job } & Awaited<ReturnType<typeof checkModel>>>()
+  const [askDownload, setAskDownload] = useState(false)
+  const [askDelete, setAskDelete] = useState(false)
   const [adjusting, setAdjusting] = useState(false)
-  /** Set while a model works. */
-  const [progress, setProgress] = useState<{ job: Job } & Progress>()
-  /** The AI result for the current crop and rotation. */
-  const [enhanced, setEnhanced] = useState<Blob>()
-  const { corners, rotation, filter, adjust, smooth } = edit
-  /** The page without grain, for the current crop. */
-  const [smoothed, setSmoothed] = useState(() => (smooth ? knownSmooth(page.id, corners) : undefined))
-  const waitingForSmooth = smooth && !smoothed
+  /** Set while the AI model works. */
+  const [progress, setProgress] = useState<Progress>()
+  /** The AI result for the current crop. */
+  const [enhanced, setEnhanced] = useState<Turned>()
+  const { corners, rotation, filter, adjust } = edit
   const waitingForAi = filter === 'ai' && !enhanced
-  const waiting = waitingForSmooth || waitingForAi
-  /** For work that ends long after it started. */
-  const latest = useRef(edit)
-  latest.current = edit
 
+  const turnedTo = useRef(rotation)
+  turnedTo.current = rotation
   useEffect(() => {
+    if (filter !== 'ai') return
     let stopped = false
-    render({ key: page.id, photo: page.photo, corners, rotation, filter: 'original', maxSide: PREVIEW_SIDE }).then(
-      (r) => !stopped && setOriginal(r.blob),
-      console.error,
-    )
-    return () => {
-      stopped = true
-    }
-  }, [page, corners, rotation])
-
-  useEffect(() => {
-    if (!smooth) return
-    let stopped = false
+    let cleaningSince = 0
     setError(undefined)
-    const watch = watchProgress('smooth', (p) => !stopped && setProgress(p))
-    const letSleep = keepAwake()
-    smoothPage(page.id, page.photo, corners, watch.report)
-      .then(
-        (blob) => {
-          if (stopped) return
-          watch.finish()
-          setSmoothed(blob)
-        },
-        (e) => {
-          if (stopped || e instanceof Cancelled) return
-          console.error(e)
-          setProgress(undefined)
-          setError('Haluskan tidak bisa dijalankan di perangkat ini.')
-          setEdit({ ...latest.current, smooth: false })
-        },
-      )
-      .finally(letSleep)
-    return () => {
-      stopped = true
-      cancelEnhance()
-      letSleep()
-      setProgress(undefined)
-      setSmoothed(undefined)
-    }
-  }, [page, corners, smooth, setEdit])
-
-  useEffect(() => {
-    if (filter !== 'ai' || waitingForSmooth) return
-    let stopped = false
-    setError(undefined)
-    const watch = watchProgress('ai', (p) => !stopped && setProgress(p))
-    enhancePage(page.id, page.photo, { corners, rotation, smooth }, watch.report).then(
-      (blob) => {
+    // Turning the page does not run the model again, the result is turned instead.
+    enhancePage(page.id, page.photo, { corners, rotation: turnedTo.current }, (p) => {
+      if (stopped) return
+      if (p.stage === 'clean' && p.fraction === 0) cleaningSince = performance.now()
+      setProgress(p)
+    }).then(
+      (image) => {
         if (stopped) return
-        watch.finish()
-        setEnhanced(blob)
-        setPreviews((p) => ({ ...p, ai: blob }))
+        if (cleaningSince) rememberTime(performance.now() - cleaningSince)
+        setProgress(undefined)
+        setEnhanced(image)
       },
       (e) => {
         if (stopped || e instanceof Cancelled) return
@@ -226,13 +194,14 @@ function FilterStep({ page, edit, setEdit, knownPages }: StepProps & { knownPage
       setProgress(undefined)
       setEnhanced(undefined)
     }
-  }, [page, corners, rotation, filter, smooth, waitingForSmooth])
+  }, [page, corners, filter])
 
   // While a slider moves, only the newest position is drawn. Older ones are skipped.
-  const wanted = useRef<RenderOptions>(undefined)
+  const wanted = useRef<RenderOptions & { turn: number }>(undefined)
   const drawing = useRef(false)
+  const drawn = useRef(false)
   useEffect(() => {
-    const base = { key: page.id, photo: page.photo, corners, rotation, smoothed, maxSide: PREVIEW_SIDE }
+    const base = { key: page.id, photo: page.photo, corners, rotation, turn, maxSide: PREVIEW_SIDE }
     wanted.current = waitingForAi
       ? { ...base, filter: 'original' }
       : { ...base, filter, adjust, enhanced }
@@ -241,9 +210,15 @@ function FilterStep({ page, edit, setEdit, knownPages }: StepProps & { knownPage
     const draw = async () => {
       try {
         while (wanted.current) {
-          const next = wanted.current
+          const { turn, ...next } = wanted.current
           wanted.current = undefined
-          setShown((await render(next)).blob)
+          // Sharpening takes the longest. After a new crop, show the page before that is done.
+          if (next.adjust?.sharpness && next.corners !== page.corners && !drawn.current) {
+            setShown({ blob: (await render({ ...next, adjust: { ...next.adjust, sharpness: 0 } })).blob, turn })
+            drawn.current = true
+            if (wanted.current) continue
+          }
+          setShown({ blob: (await render(next)).blob, turn })
         }
       } catch (e) {
         console.error(e)
@@ -253,18 +228,37 @@ function FilterStep({ page, edit, setEdit, knownPages }: StepProps & { knownPage
       }
     }
     void draw()
-  }, [page, corners, rotation, filter, adjust, smoothed, enhanced, waitingForAi])
+  }, [page, corners, rotation, turn, filter, adjust, enhanced, waitingForAi])
 
   // The model takes a lot of memory, so let go of it when leaving the editor.
   useEffect(() => release, [])
 
+  // The button of the AI filter keeps its picture after switching to another filter.
+  const cleaned = useRef<Turned>(undefined)
+  useEffect(() => {
+    if (!enhanced) return
+    cleaned.current = enhanced
+    let stopped = false
+    render({ key: page.id, photo: page.photo, corners, rotation: turnedTo.current, filter: 'ai', enhanced, maxSide: 360 }).then(
+      (r) => !stopped && setPreviews((p) => ({ ...p, ai: r.blob })),
+      console.error,
+    )
+    return () => {
+      stopped = true
+    }
+  }, [page, corners, enhanced])
+
   useEffect(() => {
     let stopped = false
+    // One at a time and after the page itself, so that never has to wait for more than one of these.
     const load = async () => {
-      setPreviews((p) => ({ ai: p.ai }))
+      const base = { key: page.id, photo: page.photo, corners, rotation }
+      const plain = await render({ ...base, filter: 'original', maxSide: PREVIEW_SIDE })
+      if (stopped) return
+      setOriginal({ blob: plain.blob, turn })
       for (const id of LOOKS) {
-        if (id === 'ai') continue
-        const r = await render({ key: page.id, photo: page.photo, corners, rotation, filter: id, maxSide: 360 })
+        if (id === 'ai' && !cleaned.current) continue
+        const r = await render({ ...base, filter: id, enhanced: id === 'ai' ? cleaned.current : undefined, maxSide: 360 })
         if (stopped) return
         setPreviews((p) => ({ ...p, [id]: r.blob }))
       }
@@ -273,7 +267,7 @@ function FilterStep({ page, edit, setEdit, knownPages }: StepProps & { knownPage
     return () => {
       stopped = true
     }
-  }, [page, corners, rotation])
+  }, [page, corners, rotation, turn])
 
   // Every filter keeps its own adjustments while switching back and forth.
   const adjusts = useRef<Partial<Record<Look, Adjust>>>({})
@@ -284,15 +278,8 @@ function FilterStep({ page, edit, setEdit, knownPages }: StepProps & { knownPage
 
   async function choose(next: Look) {
     setError(undefined)
-    const model = next === 'ai' && (await checkModel('ai'))
-    if (model && !model.downloaded) setAsk({ job: 'ai', ...model })
+    if (next === 'ai' && !(await isDownloaded())) setAskDownload(true)
     else if (next !== filter) setLook(next)
-  }
-
-  async function toggleSmooth() {
-    setError(undefined)
-    if (smooth || knownSmooth(page.id, corners)) setEdit({ ...edit, smooth: !smooth })
-    else setAsk({ job: 'smooth', ...(await checkModel('smooth')) })
   }
 
   /** The page as it looks right now, in full size, also when it is not saved yet. */
@@ -331,7 +318,7 @@ function FilterStep({ page, edit, setEdit, knownPages }: StepProps & { knownPage
   }, [])
 
   /** Moves to the page before or after this one. Changes are saved first. */
-  async function turn(by: 1 | -1) {
+  async function turnPage(by: 1 | -1) {
     const target = by === 1 ? after : before
     if (!target || saving || turning) return
     setTurning(by)
@@ -339,18 +326,16 @@ function FilterStep({ page, edit, setEdit, knownPages }: StepProps & { knownPage
     const slid = new Promise((resolve) => setTimeout(resolve, SLIDE_MS))
     let current = page
     let settled = false
-    // What isn't ready yet is left out, so turning the page never has to wait for a model.
-    const ready = { ...edit, smooth: smooth && !waitingForSmooth }
     const changed =
-      ready.smooth !== (page.smoothed !== undefined) ||
       page.filter !== filter ||
       page.rotation !== rotation ||
-      JSON.stringify([page.corners, page.adjust ?? NO_ADJUST]) !== JSON.stringify([corners, adjust])
+      JSON.stringify([page.corners, fullAdjust(page.adjust)]) !== JSON.stringify([corners, adjust])
+    // An AI result that isn't there yet is left out, so turning the page never has to wait for it.
     if (changed && !waitingForAi) {
       // Saving starts right away. It only shows when it takes longer than the slide.
       void slid.then(() => !settled && open.current && setSaving('page'))
       try {
-        current = { ...page, ...(await renderPage(page.id, page.photo, ready)) }
+        current = { ...page, ...(await renderPage(page.id, page.photo, edit)) }
         await updatePage(current)
         settled = true
       } catch (e) {
@@ -366,14 +351,27 @@ function FilterStep({ page, edit, setEdit, knownPages }: StepProps & { knownPage
     await slid
     // The user may have gone back in the meantime.
     if (!open.current) return
-    rememberModels(target)
+    rememberEnhanced(target)
     turned = { page: target, pages: pages.map((p) => (p.id === page.id ? current : p)) }
     go({ screen: 'edit', pageId: target.id, step: 'filter' }, { replace: true })
   }
   const swipe = useSwipe({
-    onNext: after ? () => void turn(1) : undefined,
-    onPrevious: before ? () => void turn(-1) : undefined,
+    onNext: after ? () => void turnPage(1) : undefined,
+    onPrevious: before ? () => void turnPage(-1) : undefined,
   })
+
+  /** The document shows next, with a button to undo this. */
+  async function remove() {
+    // A document can't be empty, so then this is about the document.
+    if (pages.length === 1) return setAskDelete(true)
+    try {
+      await removePage(page.docId, page.id)
+      go({ screen: 'doc', docId: page.docId }, { replace: true })
+    } catch (e) {
+      console.error(e)
+      setError('Halaman gagal dihapus. Coba lagi.')
+    }
+  }
 
   async function save() {
     setSaving('page')
@@ -397,8 +395,16 @@ function FilterStep({ page, edit, setEdit, knownPages }: StepProps & { knownPage
         <p role="status">{error}</p>
         <button
           className="icon-button"
+          aria-label="Hapus halaman"
+          disabled={saving !== undefined || pages.length === 0}
+          onClick={() => void remove()}
+        >
+          <Trash2 />
+        </button>
+        <button
+          className="icon-button"
           aria-label="Simpan atau bagikan gambar"
-          disabled={saving !== undefined || waiting}
+          disabled={saving !== undefined || waitingForAi}
           onClick={() => void saveImage()}
         >
           <ImageDown />
@@ -426,20 +432,14 @@ function FilterStep({ page, edit, setEdit, knownPages }: StepProps & { knownPage
         <PageTrack before={before?.result} after={after?.result} offset={swipe.offset} turning={turning}>
           {/* Both stay loaded, so comparing switches without a blank moment in between. */}
           <div className="layer" hidden={comparing}>
-            <BlobImage blob={shown} alt="Hasil scan" />
+            <TurningImage picture={shown} turn={turn} alt="Hasil scan" />
           </div>
           <div className="layer" hidden={!comparing}>
-            <BlobImage blob={original} alt="Hasil tanpa filter" />
+            <TurningImage picture={original} turn={turn} alt="Hasil tanpa filter" />
           </div>
         </PageTrack>
         {comparing && <span className="badge">Asli</span>}
-        {progress && !turning && (
-          <AiProgress
-            job={progress.job}
-            progress={progress}
-            onCancel={() => (progress.job === 'ai' ? setLook('auto') : setEdit({ ...edit, smooth: false }))}
-          />
-        )}
+        {progress && !turning && <AiProgress progress={progress} onCancel={() => setLook('auto')} />}
       </main>
       {pages.length > 1 && index >= 0 && (
         <nav className="pager" aria-label="Halaman">
@@ -447,7 +447,7 @@ function FilterStep({ page, edit, setEdit, knownPages }: StepProps & { knownPage
             className="icon-button"
             aria-label="Halaman sebelumnya"
             disabled={!before}
-            onClick={() => void turn(-1)}
+            onClick={() => void turnPage(-1)}
           >
             <ChevronLeft />
           </button>
@@ -458,7 +458,7 @@ function FilterStep({ page, edit, setEdit, knownPages }: StepProps & { knownPage
             className="icon-button"
             aria-label="Halaman berikutnya"
             disabled={!after}
-            onClick={() => void turn(1)}
+            onClick={() => void turnPage(1)}
           >
             <ChevronRight />
           </button>
@@ -498,44 +498,45 @@ function FilterStep({ page, edit, setEdit, knownPages }: StepProps & { knownPage
         </button>
         <button
           className="tool"
-          onClick={() => setEdit({ ...edit, rotation: ((rotation + 90) % 360) as Rotation })}
+          onClick={() => {
+            setTurn(turn + 1)
+            setEdit({ ...edit, rotation: ((rotation + 90) % 360) as Rotation })
+          }}
         >
           <RotateCw aria-hidden /> Putar
         </button>
         <button className="tool" aria-pressed={adjusting} onClick={() => setAdjusting(!adjusting)}>
           <SlidersHorizontal aria-hidden /> Atur
         </button>
-        <button className="tool" aria-pressed={smooth} onClick={() => void toggleSmooth()}>
-          <Droplet aria-hidden /> Haluskan
-        </button>
-        <button className="button primary grow" disabled={saving !== undefined || waiting} onClick={() => void save()}>
+        <button className="button primary grow" disabled={saving !== undefined || waitingForAi} onClick={() => void save()}>
           <Check aria-hidden /> Simpan
         </button>
       </footer>
-      {ask && (
-        <Sheet
-          title={ask.job === 'ai' ? 'Unduh model AI?' : 'Haluskan halaman ini?'}
-          onClose={() => setAsk(undefined)}
-        >
-          {ask.job === 'smooth' && (
-            <p>
-              Mengurangi bintik pada foto.{' '}
-              {ask.gpu
-                ? 'Prosesnya bisa beberapa menit, tergantung HP kamu.'
-                : 'Di browser ini, satu halaman bisa butuh 5 menit atau lebih.'}{' '}
-              Jangan tutup aplikasi sampai selesai.
-            </p>
-          )}
-          {!ask.downloaded && (
-            <p>
-              Ukurannya {Math.round(ask.bytes / 1_000_000)} MB dan cukup diunduh sekali. Setelah itu bisa dipakai tanpa
-              internet.
-            </p>
-          )}
+      {askDelete && (
+        <Sheet title="Hapus dokumen ini?" onClose={() => setAskDelete(false)}>
+          <p>Dokumen ini hanya punya satu halaman. Halaman dan foto aslinya akan dihapus dari perangkat ini.</p>
+          <div className="sheet-actions">
+            <form method="dialog">
+              <button className="button">Batal</button>
+            </form>
+            <button
+              className="button danger"
+              onClick={() => void deleteDoc(page.docId).then(() => go({ screen: 'home' }, { replace: true }))}
+            >
+              Hapus dokumen
+            </button>
+          </div>
+        </Sheet>
+      )}
+      {askDownload && (
+        <Sheet title="Unduh model AI?" onClose={() => setAskDownload(false)}>
+          <p>
+            Ukurannya {Math.round(downloadSize / 1_000_000)} MB dan cukup diunduh sekali. Setelah itu bisa dipakai tanpa
+            internet.
+          </p>
           <p className="quiet">
-            {ask.job === 'ai'
-              ? 'Cocok untuk foto dengan banyak bayangan atau pantulan. Warna dan garis tipis bisa sedikit berubah, jadi bandingkan dengan aslinya.'
-              : 'Garis yang sangat tipis bisa ikut pudar, jadi bandingkan dengan aslinya.'}
+            Cocok untuk foto dengan banyak bayangan atau pantulan. Warna dan garis tipis bisa sedikit berubah, jadi
+            bandingkan dengan aslinya.
           </p>
           <div className="sheet-actions">
             <form method="dialog">
@@ -544,12 +545,11 @@ function FilterStep({ page, edit, setEdit, knownPages }: StepProps & { knownPage
             <button
               className="button primary"
               onClick={() => {
-                setAsk(undefined)
-                if (ask.job === 'ai') setLook('ai')
-                else setEdit({ ...edit, smooth: true })
+                setAskDownload(false)
+                setLook('ai')
               }}
             >
-              {ask.job === 'ai' ? 'Unduh' : 'Haluskan'}
+              Unduh
             </button>
           </div>
         </Sheet>
@@ -558,39 +558,6 @@ function FilterStep({ page, edit, setEdit, knownPages }: StepProps & { knownPage
       {saving && <Busy>{saving === 'page' ? 'Menyimpan halaman' : 'Menyiapkan gambar'}</Busy>}
     </div>
   )
-}
-
-/** Passes progress on, and times the cleaning for the estimate of the next page. */
-function watchProgress(job: Job, onProgress: (p: ({ job: Job } & Progress) | undefined) => void) {
-  let since = 0
-  return {
-    report(p: Progress) {
-      if (p.stage === 'clean' && p.fraction === 0) since = performance.now()
-      onProgress({ job, ...p })
-    },
-    finish() {
-      if (since) rememberTime(job, performance.now() - since)
-      onProgress(undefined)
-    },
-  }
-}
-
-/** Keeps the screen on, because a phone that goes to sleep stops the work. Returns how to let go. */
-function keepAwake(): () => void {
-  let done = false
-  let lock: WakeLockSentinel | undefined
-  navigator.wakeLock?.request('screen').then(
-    (l) => {
-      if (done) void l.release()
-      else lock = l
-    },
-    () => {},
-  )
-  return () => {
-    done = true
-    void lock?.release()
-    lock = undefined
-  }
 }
 
 /** A picture split in two, with one half filled: before and after. */
