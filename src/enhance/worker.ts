@@ -1,5 +1,5 @@
 import type { Raster } from '../imaging/types'
-import { models, type Job } from './active'
+import { activeModel } from './active'
 import { fetchFiles } from './files'
 import type { Enhance } from './model'
 
@@ -7,13 +7,6 @@ import type { Enhance } from './model'
 export interface Progress {
   stage: 'download' | 'start' | 'clean'
   fraction: number
-}
-
-/** A worker does one kind of job, so only one model is in memory. */
-export interface Request {
-  job: Job
-  gpu: boolean
-  page: Blob
 }
 
 export type Message = { type: 'progress'; progress: Progress } | { type: 'done'; blob: Blob } | { type: 'error'; message: string }
@@ -24,16 +17,15 @@ const send = (message: Message) => self.postMessage(message)
 
 let ready: Promise<Enhance> | null = null
 
-self.onmessage = async ({ data: { job, gpu, page } }: MessageEvent<Request>) => {
+self.onmessage = async (event: MessageEvent<Blob>) => {
   try {
-    const model = models[job](gpu)
-    ready ??= fetchFiles(model.files, (fraction) => report('download', fraction), model.cache).then((files) => {
+    ready ??= fetchFiles(activeModel.files, (fraction) => report('download', fraction)).then((files) => {
       report('start', 0)
-      return model.load(files)
+      return activeModel.load(files)
     })
     const enhance = await ready
     report('clean', 0)
-    const bitmap = await createImageBitmap(page)
+    const bitmap = await createImageBitmap(event.data)
     const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
     const ctx = canvas.getContext('2d', { willReadFrequently: true })!
     ctx.drawImage(bitmap, 0, 0)
@@ -42,9 +34,7 @@ self.onmessage = async ({ data: { job, gpu, page } }: MessageEvent<Request>) => 
       report('clean', fraction),
     )
     ctx.putImageData(new ImageData(result.data, result.width, result.height), 0, 0)
-    // The smoothed page still goes through a filter, which would bring out JPEG noise.
-    const quality = job === 'smooth' ? 0.93 : 0.85
-    send({ type: 'done', blob: await canvas.convertToBlob({ type: 'image/jpeg', quality }) })
+    send({ type: 'done', blob: await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.85 }) })
   } catch (error) {
     ready = null
     send({ type: 'error', message: error instanceof Error ? error.message : String(error) })

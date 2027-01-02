@@ -1510,8 +1510,8 @@ a.button.primary {
   margin: 0;
 }
 
-/* Phones: four tools and the save button have to share one row. */
-@media (max-width: 480px) {
+/* Small phones: four tools and the save button have to share one row. */
+@media (max-width: 400px) {
   .bar:has(.tool:nth-of-type(3)) {
     gap: 2px;
     padding-inline: 10px;

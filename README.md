@@ -45,7 +45,7 @@ fitur baru, angka belakang buat perbaikan.
 | Folder | Isi |
 | --- | --- |
 | `src/imaging` | Deteksi tepi, lurusin, dan filter biasa. Jalan di Web Worker. |
-| `src/enhance` | Filter AI dan Haluskan. Modelnya jalan di perangkat lewat ONNX Runtime Web. |
+| `src/enhance` | Filter AI. Modelnya jalan di perangkat lewat ONNX Runtime Web. |
 | `src/pdf` | Mesin PDF tools, kompres, dan ubah format gambar. qpdf buat susun halaman dan password, PDF.js buat nampilin. |
 | `src/qr` | Baca QR dan barcode, dan kenali isi QR. |
 | `src/ocr` | Cari dan baca teks di gambar, lewat ONNX Runtime Web. Modelnya di-download pas pertama dipakai. |
@@ -72,7 +72,7 @@ awal menu itu. Bar-nya baru muncul kalau isinya lebih dari satu.
 1. Bikin folder di `src/enhance/models/` yang isinya file model dan sebuah `EnhanceModel`
    (lihat `src/enhance/model.ts`): daftar file, dan fungsi yang nerima gambar halaman lalu
    balikin gambar yang sudah bersih.
-2. Arahin tugasnya (`ai` buat filter AI, `smooth` buat Haluskan) di `src/enhance/active.ts` ke situ.
+2. Arahin `activeModel` di `src/enhance/active.ts` ke situ.
 
 Bagian app yang lain nggak perlu diubah. Model lama di HP pengguna kehapus sendiri.
 
@@ -84,8 +84,6 @@ Model dan library yang dipakai:
 
 - Filter AI: [GCDRNet](https://github.com/ZZZHANG-jx/GCDRNet), lisensi MIT, lihat
   `src/enhance/models/gcdrnet/LICENSE.txt`.
-- Haluskan: [SCUNet](https://github.com/cszn/SCUNet), lisensi Apache 2.0, lihat
-  `src/enhance/models/scunet/LICENSE.txt`. Perubahan dari versi aslinya ditulis di situ juga.
 - Pembaca teks: PP-OCRv6 tiny dari [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR), lisensi
   Apache 2.0, lihat `src/ocr/models/ppocrv6-tiny/LICENSE.txt`.
 - Pembaca QR dan barcode: [zxing-wasm](https://github.com/Sec-ant/zxing-wasm), lisensi MIT, berisi
