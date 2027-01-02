@@ -49,6 +49,22 @@ describe('sharpenText', () => {
   })
 })
 
+it('darkens thin and blurred letters on paper evenly', () => {
+  // Strokes just above and just below what counts as clearly dark on a card.
+  const page = createRaster(700, 990)
+  page.data.fill(255)
+  const shades = [135, 145, 155, 165]
+  shades.forEach((shade, i) => {
+    for (let y = 100; y < 900; y++) {
+      for (let x = 100 + i * 9; x < 104 + i * 9; x++) page.data.set([shade, shade, shade], (y * page.width + x) * 4)
+    }
+  })
+  const sharp = sharpenText(page)
+  const after = shades.map((_, i) => sharp.data[(500 * page.width + 101 + i * 9) * 4])
+  after.forEach((v, i) => expect(v).toBeLessThan(shades[i] - 15))
+  for (let i = 1; i < after.length; i++) expect(after[i] - after[i - 1]).toBeLessThan(35)
+})
+
 it('pages saved before sharpness existed still open', () => {
   const { sharpness: _, ...old } = { ...NO_ADJUST, contrast: 0.2 }
   expect(fullAdjust(old)).toEqual({ ...NO_ADJUST, contrast: 0.2 })

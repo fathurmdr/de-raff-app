@@ -10,7 +10,8 @@ import { createRaster, type Raster } from './types'
 export function sharpenText(img: Raster): Raster {
   const { width: w, height: h } = img
   // Tuned on a card of 2194 px. On a sheet of paper the same letters are far smaller.
-  const unit = Math.max(w, h) / (isCardShape(w, h) ? 2194 : 5000)
+  const card = isCardShape(w, h)
+  const unit = Math.max(w, h) / (card ? 2194 : 5000)
   const paper = paperBrightness(img, unit)
   const out = createRaster(w, h)
   // As far as the filters below reach, so the strips join without a seam.
@@ -18,7 +19,7 @@ export function sharpenText(img: Raster): Raster {
   for (let top = 0; top < h; top += STRIP) {
     const from = Math.max(0, top - margin)
     const to = Math.min(h, top + STRIP + margin)
-    const strip = sharpenStrip(img.data.subarray(from * w * 4, to * w * 4), w, to - from, unit, paper)
+    const strip = sharpenStrip(img.data.subarray(from * w * 4, to * w * 4), w, to - from, unit, paper, card)
     const end = Math.min(h, top + STRIP)
     out.data.set(strip.subarray((top - from) * w * 4, (end - from) * w * 4), top * w * 4)
   }
@@ -40,7 +41,7 @@ const smoothstep = (lo: number, hi: number, v: number) => {
   return t * t * (3 - 2 * t)
 }
 
-function sharpenStrip(data: Uint8ClampedArray, w: number, h: number, unit: number, paper: number) {
+function sharpenStrip(data: Uint8ClampedArray, w: number, h: number, unit: number, paper: number, card: boolean) {
   const n = w * h
   let lum = new Float32Array(n)
   let red = new Float32Array(n)
@@ -56,24 +57,21 @@ function sharpenStrip(data: Uint8ClampedArray, w: number, h: number, unit: numbe
   const base = gauss(lum, w, h, 1.1 * unit)
   const around = background(base, w, h, unit)
 
-  // Where there is text: clearly darker than what is around it, and on bright paper, so not in a portrait.
-  let text = new Float32Array(n)
-  for (let i = 0; i < n; i++) {
-    if (1 - base[i] / Math.max(1, around[i]) > 0.42) text[i] = smoothstep(0.62, 0.8, around[i] / paper)
-  }
-  text = gauss(extreme(text, w, h, Math.max(1, Math.round(3.5 * unit)), 1), w, h, 2 * unit)
+  const text = card ? textOnCard(base, around, w, h, unit, paper) : null
 
   const out = new Uint8ClampedArray(n * 4)
   for (let i = 0, p = 0; i < n; i++, p += 4) {
     const b = around[i]
     const v = base[i]
     const depth = 1 - v / Math.max(1, b)
-    const ink = smoothstep(0.24, 0.44, depth)
+    // On paper every pixel darkens by its own depth alone. Picking out the clearly dark strokes, as on
+    // a card, leaves thin or blurred letters half black and half gray.
+    const ink = text ? smoothstep(0.24, 0.44, depth) : smoothstep(0.1, 0.55, depth)
     // Only what is as faint as the card's pattern gets lighter. Anything darker may be a worn
     // stroke, and erasing that would turn one letter or digit into another.
-    const faint = b + (v - b) * (0.45 + 0.55 * smoothstep(0.08, 0.17, depth))
+    const faint = text ? b + (v - b) * (0.45 + 0.55 * smoothstep(0.08, 0.17, depth)) : v
     const target = faint * (1 - ink) + Math.min(v, b * 0.25) * ink
-    const y = lum[i] + (target - lum[i]) * text[i] * smoothstep(0.62, 0.8, b / paper)
+    const y = lum[i] + (target - lum[i]) * (text ? text[i] : 1) * smoothstep(0.62, 0.8, b / paper)
     const k = (y + 8) / (lum[i] + 8)
     const r = y + red[i] * k
     const bl = y + blue[i] * k
@@ -83,6 +81,18 @@ function sharpenStrip(data: Uint8ClampedArray, w: number, h: number, unit: numbe
     out[p + 3] = 255
   }
   return out
+}
+
+/**
+ * Where a card has text: clearly darker than what is around it, which its printed pattern is not,
+ * and on a bright part, so not in the portrait.
+ */
+function textOnCard(base: Float32Array, around: Float32Array, w: number, h: number, unit: number, paper: number) {
+  const text = new Float32Array(base.length)
+  for (let i = 0; i < text.length; i++) {
+    if (1 - base[i] / Math.max(1, around[i]) > 0.42) text[i] = smoothstep(0.62, 0.8, around[i] / paper)
+  }
+  return gauss(extreme(text, w, h, Math.max(1, Math.round(3.5 * unit)), 1), w, h, 2 * unit)
 }
 
 /** The page with the text wiped out. */
