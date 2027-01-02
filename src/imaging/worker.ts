@@ -1,5 +1,6 @@
 import { detectDocument, DETECT_SIZE } from './detect'
 import { applyAdjust, NO_ADJUST, type Adjust } from './adjust'
+import { mix, sharpenText } from './sharpen'
 import { filters, type Look } from './enhance'
 import { rotateQuad, scaleQuad } from './geometry'
 import { warp } from './warp'
@@ -37,7 +38,7 @@ export interface Rendered {
 let source: { key: string; raster: Raster } | null = null
 let flattened: { key: string; raster: Raster } | null = null
 /** Before manual adjustments, so moving a slider does not run the filter again. */
-let filtered: { key: string; raster: Raster } | null = null
+let filtered: { key: string; raster: Raster; sharpened?: Raster } | null = null
 
 async function load(key: string, photo: Blob): Promise<Raster> {
   if (source?.key === key) return source.raster
@@ -88,7 +89,10 @@ async function render(o: RenderOptions): Promise<Rendered> {
     filtered = { key: lookKey, raster }
   }
   const gray = o.filter === 'gray' || o.filter === 'bw'
-  const result = applyAdjust(plain, filtered.raster, adjust, gray)
+  let look = filtered.raster
+  // Black and white has its own control for how heavy the text is.
+  if (adjust.sharpness && o.filter !== 'bw') look = mix(look, (filtered.sharpened ??= sharpenText(look)), adjust.sharpness)
+  const result = applyAdjust(plain, look, adjust, gray)
   const blob = await toCanvas(result).convertToBlob({ type: 'image/jpeg', quality: o.quality ?? 0.85 })
   return { blob, width: result.width, height: result.height }
 }

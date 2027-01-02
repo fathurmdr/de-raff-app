@@ -1,7 +1,7 @@
 import { ArrowLeft, Check, ChevronLeft, ChevronRight, Crop, ImageDown, Maximize, RotateCw, ScanLine, SlidersHorizontal, Sparkles, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Cancelled, cancelEnhance, downloadSize, isDownloaded, release, type Progress } from '../enhance'
-import { NO_ADJUST, type Adjust } from '../imaging/adjust'
+import { fullAdjust, NO_ADJUST, type Adjust } from '../imaging/adjust'
 import { detectPhoto, render } from '../imaging/client'
 import type { Look } from '../imaging/enhance'
 import { FULL_QUAD, type Rotation } from '../imaging/types'
@@ -35,7 +35,7 @@ const startEdit = (p: Page): Edit => ({
   corners: p.corners,
   rotation: p.rotation,
   filter: p.filter,
-  adjust: p.adjust ?? NO_ADJUST,
+  adjust: fullAdjust(p.adjust),
 })
 
 export function EditScreen({ pageId, step }: { pageId: string; step: 'crop' | 'filter' }) {
@@ -299,7 +299,7 @@ function FilterStep({ page, edit, setEdit, knownPages }: StepProps & { knownPage
     const changed =
       page.filter !== filter ||
       page.rotation !== rotation ||
-      JSON.stringify([page.corners, page.adjust ?? NO_ADJUST]) !== JSON.stringify([corners, adjust])
+      JSON.stringify([page.corners, fullAdjust(page.adjust)]) !== JSON.stringify([corners, adjust])
     // An AI result that isn't there yet is left out, so turning the page never has to wait for it.
     if (changed && !waitingForAi) {
       // Saving starts right away. It only shows when it takes longer than the slide.

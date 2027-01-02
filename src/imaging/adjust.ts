@@ -1,9 +1,11 @@
 import { createRaster, type Raster } from './types'
 
-/** Manual fine tuning on top of a filter. Everything except `strength` runs from -1 to 1. */
+/** Manual fine tuning on top of a filter. `strength` and `sharpness` run from 0 to 1, the rest from -1 to 1. */
 export interface Adjust {
   /** How much of the filter to use: 0 is the plain photo, 1 the full filter. */
   strength: number
+  /** How much crisper the text gets. */
+  sharpness: number
   brightness: number
   contrast: number
   saturation: number
@@ -11,12 +13,15 @@ export interface Adjust {
   weight: number
 }
 
-export const NO_ADJUST: Adjust = { strength: 1, brightness: 0, contrast: 0, saturation: 0, weight: 0 }
+export const NO_ADJUST: Adjust = { strength: 1, sharpness: 0, brightness: 0, contrast: 0, saturation: 0, weight: 0 }
 
 export const isAdjusted = (a: Adjust) =>
-  a.strength !== 1 || a.brightness !== 0 || a.contrast !== 0 || a.saturation !== 0 || a.weight !== 0
+  a.strength !== 1 || a.sharpness !== 0 || a.brightness !== 0 || a.contrast !== 0 || a.saturation !== 0 || a.weight !== 0
 
-/** `gray` keeps the result gray, also when it is mixed with a color photo. */
+/** Fills in what did not exist yet when a page was saved. */
+export const fullAdjust = (saved: Partial<Adjust> | undefined): Adjust => ({ ...NO_ADJUST, ...saved })
+
+/** Sharpening is done before this, see ./sharpen.ts. `gray` keeps the result gray, also when it is mixed with a color photo. */
 export function applyAdjust(plain: Raster, filtered: Raster, a: Adjust, gray: boolean): Raster {
   if (!isAdjusted(a)) return filtered
   // Brightness bends the curve instead of shifting it, so white paper stays white.

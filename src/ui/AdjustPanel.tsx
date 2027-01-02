@@ -4,6 +4,7 @@ import type { Look } from '../imaging/enhance'
 type Key = keyof Adjust
 const NAMES: Record<Key, string> = {
   strength: 'Kekuatan',
+  sharpness: 'Ketajaman',
   brightness: 'Terang',
   contrast: 'Kontras',
   saturation: 'Warna',
@@ -12,12 +13,12 @@ const NAMES: Record<Key, string> = {
 
 /** Only the controls that do something for this look. */
 const CONTROLS: Record<Look, Key[]> = {
-  auto: ['strength', 'brightness', 'contrast', 'saturation'],
-  color: ['strength', 'brightness', 'contrast', 'saturation'],
-  ai: ['strength', 'brightness', 'contrast', 'saturation'],
-  gray: ['strength', 'brightness', 'contrast'],
+  auto: ['strength', 'sharpness', 'brightness', 'contrast', 'saturation'],
+  color: ['strength', 'sharpness', 'brightness', 'contrast', 'saturation'],
+  ai: ['strength', 'sharpness', 'brightness', 'contrast', 'saturation'],
+  gray: ['strength', 'sharpness', 'brightness', 'contrast'],
   bw: ['weight'],
-  original: ['brightness', 'contrast', 'saturation'],
+  original: ['sharpness', 'brightness', 'contrast', 'saturation'],
 }
 
 export function AdjustPanel({
@@ -41,7 +42,7 @@ export function AdjustPanel({
             <input
               type="range"
               aria-label={NAMES[key]}
-              min={key === 'strength' ? 0 : -100}
+              min={key === 'strength' || key === 'sharpness' ? 0 : -100}
               max={100}
               value={percent}
               onChange={(e) => onChange({ ...adjust, [key]: Number(e.target.value) / 100 })}
