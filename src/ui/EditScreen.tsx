@@ -15,6 +15,7 @@ import { BlobImage, Busy, Sheet, useBlobUrl } from './common'
 import { CropStage } from './CropStage'
 import { ImageSheet, imageName } from './ImageSheet'
 import { PageTrack, SLIDE_MS } from './PageTrack'
+import { TurningImage, type Picture } from './TurningImage'
 import { useSwipe } from './useSwipe'
 
 const LOOKS: Look[] = ['auto', 'color', 'ai', 'gray', 'bw', 'original']
@@ -139,8 +140,14 @@ function CropStep({ page, edit, setEdit }: StepProps) {
 
 function FilterStep({ page, edit, setEdit, knownPages }: StepProps & { knownPages?: Page[] }) {
   const [previews, setPreviews] = useState<Partial<Record<Look, Blob>>>({})
-  const [shown, setShown] = useState<Blob>(page.result)
-  const [original, setOriginal] = useState<Blob>()
+  /** Quarter turns since this screen opened. */
+  const [turn, setTurn] = useState(0)
+  const [shown, setShown] = useState<Picture>(() => ({
+    blob: page.result,
+    // Already turned, but not saved yet, when coming back from the crop screen.
+    turn: -((edit.rotation - page.rotation + 360) % 360) / 90,
+  }))
+  const [original, setOriginal] = useState<Picture>()
   const [comparing, setComparing] = useState(false)
   const [saving, setSaving] = useState<'page' | 'image'>()
   const [image, setImage] = useState<{ name: string } & Pick<Page, 'result' | 'width' | 'height'>>()
@@ -190,11 +197,11 @@ function FilterStep({ page, edit, setEdit, knownPages }: StepProps & { knownPage
   }, [page, corners, filter])
 
   // While a slider moves, only the newest position is drawn. Older ones are skipped.
-  const wanted = useRef<RenderOptions>(undefined)
+  const wanted = useRef<RenderOptions & { turn: number }>(undefined)
   const drawing = useRef(false)
   const drawn = useRef(false)
   useEffect(() => {
-    const base = { key: page.id, photo: page.photo, corners, rotation, maxSide: PREVIEW_SIDE }
+    const base = { key: page.id, photo: page.photo, corners, rotation, turn, maxSide: PREVIEW_SIDE }
     wanted.current = waitingForAi
       ? { ...base, filter: 'original' }
       : { ...base, filter, adjust, enhanced }
@@ -203,15 +210,15 @@ function FilterStep({ page, edit, setEdit, knownPages }: StepProps & { knownPage
     const draw = async () => {
       try {
         while (wanted.current) {
-          const next = wanted.current
+          const { turn, ...next } = wanted.current
           wanted.current = undefined
           // Sharpening takes the longest. After a new crop, show the page before that is done.
           if (next.adjust?.sharpness && next.corners !== page.corners && !drawn.current) {
-            setShown((await render({ ...next, adjust: { ...next.adjust, sharpness: 0 } })).blob)
+            setShown({ blob: (await render({ ...next, adjust: { ...next.adjust, sharpness: 0 } })).blob, turn })
             drawn.current = true
             if (wanted.current) continue
           }
-          setShown((await render(next)).blob)
+          setShown({ blob: (await render(next)).blob, turn })
         }
       } catch (e) {
         console.error(e)
@@ -221,7 +228,7 @@ function FilterStep({ page, edit, setEdit, knownPages }: StepProps & { knownPage
       }
     }
     void draw()
-  }, [page, corners, rotation, filter, adjust, enhanced, waitingForAi])
+  }, [page, corners, rotation, turn, filter, adjust, enhanced, waitingForAi])
 
   // The model takes a lot of memory, so let go of it when leaving the editor.
   useEffect(() => release, [])
@@ -248,7 +255,7 @@ function FilterStep({ page, edit, setEdit, knownPages }: StepProps & { knownPage
       const base = { key: page.id, photo: page.photo, corners, rotation }
       const plain = await render({ ...base, filter: 'original', maxSide: PREVIEW_SIDE })
       if (stopped) return
-      setOriginal(plain.blob)
+      setOriginal({ blob: plain.blob, turn })
       for (const id of LOOKS) {
         if (id === 'ai' && !cleaned.current) continue
         const r = await render({ ...base, filter: id, enhanced: id === 'ai' ? cleaned.current : undefined, maxSide: 360 })
@@ -260,7 +267,7 @@ function FilterStep({ page, edit, setEdit, knownPages }: StepProps & { knownPage
     return () => {
       stopped = true
     }
-  }, [page, corners, rotation])
+  }, [page, corners, rotation, turn])
 
   // Every filter keeps its own adjustments while switching back and forth.
   const adjusts = useRef<Partial<Record<Look, Adjust>>>({})
@@ -311,7 +318,7 @@ function FilterStep({ page, edit, setEdit, knownPages }: StepProps & { knownPage
   }, [])
 
   /** Moves to the page before or after this one. Changes are saved first. */
-  async function turn(by: 1 | -1) {
+  async function turnPage(by: 1 | -1) {
     const target = by === 1 ? after : before
     if (!target || saving || turning) return
     setTurning(by)
@@ -349,8 +356,8 @@ function FilterStep({ page, edit, setEdit, knownPages }: StepProps & { knownPage
     go({ screen: 'edit', pageId: target.id, step: 'filter' }, { replace: true })
   }
   const swipe = useSwipe({
-    onNext: after ? () => void turn(1) : undefined,
-    onPrevious: before ? () => void turn(-1) : undefined,
+    onNext: after ? () => void turnPage(1) : undefined,
+    onPrevious: before ? () => void turnPage(-1) : undefined,
   })
 
   /** The document shows next, with a button to undo this. */
@@ -425,10 +432,10 @@ function FilterStep({ page, edit, setEdit, knownPages }: StepProps & { knownPage
         <PageTrack before={before?.result} after={after?.result} offset={swipe.offset} turning={turning}>
           {/* Both stay loaded, so comparing switches without a blank moment in between. */}
           <div className="layer" hidden={comparing}>
-            <BlobImage blob={shown} alt="Hasil scan" />
+            <TurningImage picture={shown} turn={turn} alt="Hasil scan" />
           </div>
           <div className="layer" hidden={!comparing}>
-            <BlobImage blob={original} alt="Hasil tanpa filter" />
+            <TurningImage picture={original} turn={turn} alt="Hasil tanpa filter" />
           </div>
         </PageTrack>
         {comparing && <span className="badge">Asli</span>}
@@ -440,7 +447,7 @@ function FilterStep({ page, edit, setEdit, knownPages }: StepProps & { knownPage
             className="icon-button"
             aria-label="Halaman sebelumnya"
             disabled={!before}
-            onClick={() => void turn(-1)}
+            onClick={() => void turnPage(-1)}
           >
             <ChevronLeft />
           </button>
@@ -451,7 +458,7 @@ function FilterStep({ page, edit, setEdit, knownPages }: StepProps & { knownPage
             className="icon-button"
             aria-label="Halaman berikutnya"
             disabled={!after}
-            onClick={() => void turn(1)}
+            onClick={() => void turnPage(1)}
           >
             <ChevronRight />
           </button>
@@ -491,7 +498,10 @@ function FilterStep({ page, edit, setEdit, knownPages }: StepProps & { knownPage
         </button>
         <button
           className="tool"
-          onClick={() => setEdit({ ...edit, rotation: ((rotation + 90) % 360) as Rotation })}
+          onClick={() => {
+            setTurn(turn + 1)
+            setEdit({ ...edit, rotation: ((rotation + 90) % 360) as Rotation })
+          }}
         >
           <RotateCw aria-hidden /> Putar
         </button>
