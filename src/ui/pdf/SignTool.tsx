@@ -4,7 +4,7 @@ import type { OpenPdf } from '../../pdf/open'
 import type { Signature } from '../../pdf/signature'
 import { paintSignature, stampFlat, stampLayer, type Spot } from '../../pdf/stamp'
 import { Busy, Sheet } from '../common'
-import { PickPdf, Problem, SafeSwitch, today, unlockedNote, usePageImage, useRun, useSinglePdf } from './parts'
+import { PickPdf, Problem, SafeSwitch, unlockedNote, usePageImage, useRun, useSinglePdf } from './parts'
 import { ResultView } from './ResultView'
 import { SignaturePad } from './SignaturePad'
 
@@ -21,15 +21,13 @@ function Sign({ pdf }: { pdf: OpenPdf }) {
   const [spots, setSpots] = useState<Record<number, Spot>>({})
   const [sheet, setSheet] = useState<'pad' | 'save'>()
   const [safe, setSafe] = useState(true)
-  const [purpose, setPurpose] = useState(`${pdf.name}, ${today()}`)
   const { run, busy, error, result, clear } = useRun()
   const signed = Object.keys(spots).map(Number)
-  const guard = safe ? purpose.trim() || undefined : undefined
 
   const save = () =>
     run('Memasang tanda tangan', async (say) => {
       const paint = (ctx: CanvasRenderingContext2D, width: number, height: number, index: number) =>
-        paintSignature(signature!, spots[index], guard)(ctx, width, height, index)
+        paintSignature(signature!, spots[index])(ctx, width, height, index)
       return {
         name: `${pdf.name} ttd`,
         file: safe
@@ -56,7 +54,6 @@ function Sign({ pdf }: { pdf: OpenPdf }) {
           page={page}
           signature={signature}
           spot={spots[page]}
-          guard={guard}
           onMove={(spot) => setSpots({ ...spots, [page]: spot })}
         />
         {pdf.pageCount > 1 && (
@@ -137,13 +134,6 @@ function Sign({ pdf }: { pdf: OpenPdf }) {
           <SafeSwitch on={safe} onChange={setSafe}>
             Tanda tangan jadi lebih sulit diambil orang lain. Teks di halaman itu tidak bisa disalin lagi.
           </SafeSwitch>
-          {safe && (
-            <label className="field">
-              Tulisan kecil di atas tanda tangan
-              <input value={purpose} maxLength={80} enterKeyHint="done" onChange={(e) => setPurpose(e.target.value)} />
-              <small>Ikut terbawa kalau tanda tangan dipotong orang lain. Boleh dikosongkan.</small>
-            </label>
-          )}
           <button
             className="button primary"
             onClick={() => {
@@ -167,10 +157,9 @@ function PageStage(props: {
   page: number
   signature?: Signature
   spot?: Spot
-  guard?: string
   onMove: (spot: Spot) => void
 }) {
-  const { pdf, page, signature, spot, guard, onMove } = props
+  const { pdf, page, signature, spot, onMove } = props
   const canvas = useRef<HTMLCanvasElement>(null)
   const grip = useRef<{ x: number; y: number; from: Spot; resize: boolean }>(undefined)
   const image = usePageImage(pdf, page, 1400)
@@ -198,11 +187,8 @@ function PageStage(props: {
     if (el.height !== bitmap.height) el.height = bitmap.height
     const ctx = el.getContext('2d')!
     ctx.drawImage(bitmap, 0, 0)
-    if (signature && spot) {
-      let seed = 11
-      paintSignature(signature, spot, guard, () => (seed = (seed * 16807) % 2147483647) / 2147483647)(ctx, el.width, el.height, page)
-    }
-  }, [bitmap, signature, spot, guard, page])
+    if (signature && spot) paintSignature(signature, spot)(ctx, el.width, el.height, page)
+  }, [bitmap, signature, spot, page])
 
   /** Height as a fraction of the page height. */
   const tall = (w: number) => (signature && bitmap ? (w * bitmap.width * signature.height) / (signature.width * bitmap.height) : 0)

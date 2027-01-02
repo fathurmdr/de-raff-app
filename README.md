@@ -58,10 +58,9 @@ fitur baru, angka belakang buat perbaikan.
 ## Mode Aman
 
 Tanda tangan dan watermark secara default dilebur ke halaman jadi satu gambar 200 dpi, jadi
-nggak ada objek terpisah yang bisa dihapus atau disalin. Tanda tangan juga dilewati tulisan
-kecil soal dokumennya dipakai buat apa. Ini bikin susah, bukan mustahil: apa pun yang
-kelihatan di layar masih bisa di-screenshot atau diedit, jadi jangan diklaim "nggak bisa
-dihapus". Teks di halaman yang dilebur nggak bisa disalin lagi.
+nggak ada objek terpisah yang bisa dihapus atau disalin. Ini bikin susah, bukan mustahil: apa
+pun yang kelihatan di layar masih bisa di-screenshot atau diedit, jadi jangan diklaim "nggak
+bisa dihapus". Teks di halaman yang dilebur nggak bisa disalin lagi.
 
 ## Nambah menu utama
 
